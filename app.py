@@ -442,7 +442,7 @@ def wml_index(account):
             r'<a href="\2">\3</a>',
             m["text"],
         )
-        wml_msg["wml_text"] = re.sub(r"</?span[^>]*>", "", clean_text)
+        wml_msg["wml_text"] = re.sub(r"</?span[^>]*>", "", clean_text).replace("$", "$$")
         wml_history.append(wml_msg)
 
     wml_history.reverse()
@@ -452,7 +452,7 @@ def wml_index(account):
     raw_content = render_template(
         "wml_chat.xml",
         history=wml_history,
-        saved_username=nickname(account),
+        saved_username=nickname(account).replace("$", "$$"),
         online_count=get_online_count(),
         notice=notice,
     )
