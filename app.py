@@ -229,7 +229,7 @@ def logout():
 @app.route("/menu")
 @login_required
 def menu_page(account):
-    return render_template("menu.html")
+    return render_template("menu.html", group_id=TARGET_GROUP_ID)
 
 
 @app.route("/toggle_theme")
