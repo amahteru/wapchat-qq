@@ -2,9 +2,10 @@
 {% import "_macros.html" as ui %}
 {% set page_title = "颜文字" %}
 {% block css %}
-        .kmj-list { text-align: center; }
-        .kmj { margin: 0.2em; padding: 0.1em 0.2em; border: 1px solid #999999; background-color: #cccccc; color: #000000; font-size: small; cursor: pointer; }
+        .kmj-list { padding: 0.1em; border-bottom: 1px dashed #cccccc; text-align: center; }
+        .kmj { margin: 0.1em; padding: 0.1em 0.2em; border: 1px solid #999999; background-color: #cccccc; color: #000000; font-size: small; cursor: pointer; }
 {% if theme == 'dark' %}
+        .kmj-list { border-bottom-color: #333333; }
         .kmj { background-color: #333333; color: #cccccc; border-color: #333333; }
 {% endif %}
 {% endblock %}
@@ -16,7 +17,7 @@
             {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
             <input type="text" class="txt" name="message" value="{{ draft }}" size="14" maxlength="{{ limits.message }}" />
             <input type="submit" class="btn" name="send" value="发送" />
-            <div class="tip">点颜文字加到输入框，可以连续加几个再发送。</div>
+            <div class="tip">点颜文字加到输入框。</div>
         </div>
         <div class="panel kmj-list">
             {% for kmj in emojis %}<input type="submit" name="add" value="{{ kmj }}" class="kmj" />{% endfor %}
