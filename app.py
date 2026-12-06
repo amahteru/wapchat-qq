@@ -140,6 +140,10 @@ def back_to_upload(message):
     return redirect(url_for("upload_page"))
 
 
+def error_page(message, status):
+    return render_template("error.html", message=message), status
+
+
 def wml_response(content):
     resp = make_response(content)
     resp.headers["Content-Type"] = "text/vnd.wap.wml; charset=utf-8"
@@ -410,7 +414,7 @@ def view_drive(account):
 def view_image(account, img_id):
     data = db_value("SELECT data FROM images WHERE id = ?", (img_id,))
     if not data:
-        return "图片已被清理或不存在。", 404
+        return error_page("图片已被清理或不存在。", 404)
     return Response(base64.b64decode(data), mimetype="image/jpeg")
 
 
@@ -419,7 +423,7 @@ def view_image(account, img_id):
 def download_web_file(account, file_id, filename):
     row = db_row("SELECT filename, data FROM files WHERE id = ?", (file_id,))
     if not row:
-        return "文件已被清理或不存在。", 404
+        return error_page("文件已被清理或不存在。", 404)
     return Response(row["data"], headers=download_headers(row["filename"]))
 
 
@@ -428,23 +432,23 @@ def download_web_file(account, file_id, filename):
 def download_qq_file(account, file_name):
     file_url = request.args.get("url")
     if not file_url:
-        return "下载链接无效。", 400
+        return error_page("下载链接无效。", 400)
     if not hmac.compare_digest(request.args.get("sig", "").encode(), sign_url(file_url).encode()):
-        return "下载链接无效或已过期。", 403
+        return error_page("下载链接无效或已过期。", 403)
 
     try:
         req = requests.get(
             file_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}, stream=True, timeout=10
         )
         if req.status_code != 200:
-            return "下载失败，文件可能已过期。", 500
+            return error_page("下载失败，文件可能已过期。", 502)
         headers = download_headers(file_name)
         if "Content-Length" in req.headers:
             headers["Content-Length"] = req.headers["Content-Length"]
         return Response(stream_with_context(req.iter_content(chunk_size=1024 * 512)), headers=headers)
     except Exception as e:
         print(f"[下载] 中转QQ文件失败: {e}")
-        return "下载失败，链接可能已失效。", 500
+        return error_page("下载失败，链接可能已失效。", 502)
 
 
 @app.route("/wml", methods=["GET", "POST"])

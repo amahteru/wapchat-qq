@@ -246,7 +246,7 @@ def cleanup_old_files():
     for file_id in old_ids:
         db_run("DELETE FROM files WHERE id = ?", (file_id,))
     if old_ids:
-        print(f"[自动清理] 网盘超过容量上限，已清理 {len(old_ids)} 个最旧的文件。")
+        print(f"[自动清理] 网盘超过容量上限，已清理{len(old_ids)}个最旧的文件。")
 
 
 online_sessions = {}

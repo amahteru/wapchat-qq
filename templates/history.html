@@ -13,7 +13,7 @@
         {% for msg in messages %}
         <div class="msg">
             <div class="msg-title"><b>{{ msg.sender_title }}</b></div>
-            <div>{{ msg.text | safe }}</div>
+            <div>{{ msg.text|safe }}</div>
         </div>
         {% endfor %}
     </div>

@@ -31,7 +31,7 @@
                 </span>
                 {% endif %}
             </div>
-            <div>{{ msg.text | safe }}</div>
+            <div>{{ msg.text|safe }}</div>
         </div>
         {% endfor %}
         {% if not history %}<div class="msg">暂无消息。</div>{% endif %}

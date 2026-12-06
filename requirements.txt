@@ -5,4 +5,4 @@ Pillow~=13.0
 emoji~=2.16
 Flask-Compress~=1.26
 gunicorn~=27.0
-py-ip2region
+py-ip2region~=3.0

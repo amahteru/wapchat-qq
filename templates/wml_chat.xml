@@ -30,7 +30,7 @@
             {% if not history %}暂无消息<br/>{% endif %}
             {% for msg in history %}
                 <b>{{ msg.sender_title }}</b><br/>
-                {{ msg.wml_text | safe }}<br/>
+                {{ msg.wml_text|safe }}<br/>
             {% endfor %}
         </p>
     </card>

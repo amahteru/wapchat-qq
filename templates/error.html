@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}出错了{% endblock %}
+{% block body %}
+{{ ui.header("出错了") }}
+
+    <div class="panel">{{ message }}</div>
+{% endblock %}
