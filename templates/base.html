@@ -7,8 +7,8 @@
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
     <title>{% if page_title %}{{ page_title }}-{% endif %}{{ site_name }}</title>
     <style type="text/css">
-        body { margin: 0; padding: 0; background-color: #ffffff; color: #000000; font-size: medium; }
-        h2 { font-size: medium; margin: 0; padding: 0.2em; border-bottom: 2px solid #000000; line-height: 1.3; }
+        body { margin: 0; padding: 0; background-color: #ffffff; color: #000000; font-size: medium; line-height: 1.2; }
+        h2 { font-size: medium; margin: 0; padding: 0.2em; border-bottom: 2px solid #000000; }
         a { color: #0000ff; text-decoration: none; }
         form { margin: 0; }
         .back { float: right; }
@@ -16,16 +16,15 @@
         .panel { padding: 0.2em; }
         .input-area { padding: 0.2em; border-bottom: 2px solid #000000; }
         .label { display: block; margin-bottom: 0.2em; }
-        .txt, .btn { vertical-align: middle; }
-        .txt { height: 21px; padding: 1px 2px; border: 1px solid #000000; font-size: medium; }
-        .btn { height: 25px; padding: 0 0.4em; border: 1px solid #000000; background-color: #cccccc; color: #000000; font-size: medium; font-weight: bold; cursor: pointer; }
+        .txt, .btn { vertical-align: middle; line-height: inherit; }
+        .txt { padding: 0.1em 0.2em; border: 1px solid #000000; font-size: medium; }
+        .btn { padding: 0.1em 0.4em; border: 1px solid #000000; background-color: #cccccc; color: #000000; font-size: medium; font-weight: bold; cursor: pointer; }
         .file { display: block; margin-bottom: 0.2em; }
         .notice { color: #ff6600; font-weight: bold; margin-bottom: 0.2em; }
         .tip { color: #666666; margin-top: 0.2em; }
         .links { margin-top: 0.2em; }
-        .msg, .item { border-bottom: 1px dashed #cccccc; padding: 0.2em 0; line-height: 1.3; word-wrap: break-word; }
+        .msg, .item { border-bottom: 1px dashed #cccccc; padding: 0.2em 0; word-wrap: break-word; }
         .msg-title, .item-meta, .reply-text { font-size: small; }
-        .msg-title { margin-bottom: 0.1em; }
         .item-meta { color: #666666; }
         .reply-text, .action-reply { color: #ff6600; }
         .file-tag { color: #009900; }
