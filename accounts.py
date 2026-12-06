@@ -288,7 +288,7 @@ def handle_account_command(command, account, sender_qq):
     if status == "pending":
         return f"[账号] {account} 还在待审核，不需要重置密码。"
     new_password = secrets.token_urlsafe(6)
-    if not send_private(sender_qq, f"[WapChat] 账号 {account} 的新密码: {new_password}"):
+    if not send_private(sender_qq, f"[WAPChat] 账号 {account} 的新密码: {new_password}"):
         return "[账号] 私聊发送失败，密码没有改动。请先加机器人为好友再试。"
     update_user(account, "password", hash_password(new_password))
     login_failures.pop(account, None)

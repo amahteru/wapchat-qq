@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}上传{% endblock %}
+{% set page_title = "上传" %}
 {% block body %}
-{{ ui.header("上传") }}
+{{ ui.header(page_title) }}
 
     <div class="input-area">
         {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}

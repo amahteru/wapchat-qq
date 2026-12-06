@@ -33,6 +33,7 @@ from common import (
     LIMITS,
     MAX_UPLOAD_MB,
     SECRET_KEY,
+    SITE_NAME,
     TARGET_GROUP_ID,
     TZ_UTC8,
     chat_history,
@@ -101,7 +102,7 @@ def no_cache(response):
 
 @app.context_processor
 def inject_globals():
-    return {"theme": request.cookies.get("theme", "light"), "limits": LIMITS}
+    return {"theme": request.cookies.get("theme", "light"), "limits": LIMITS, "site_name": SITE_NAME}
 
 
 def login_required(view_or_endpoint):

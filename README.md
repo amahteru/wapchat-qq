@@ -1,4 +1,4 @@
-# WapChat QQ (老手机 WAP 版 QQ 中转站)
+# WAPChat QQ (老手机 WAP 版 QQ 中转站)
 
 这是一个为诺基亚 (Nokia)、索爱 (Sony Ericsson) 等支持 WAP/XHTML Mobile 1.0 的老手机设计的 QQ 网页版中转服务端。
 通过部署本项目，你可以让老手机重新连上现代的 QQ 群，实现文字聊天、看图、发图、发表情，甚至群网盘文件的互通。

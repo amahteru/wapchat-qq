@@ -5,9 +5,9 @@
         <meta http-equiv="Cache-Control" content="max-age=0"/>
     </head>
 
-    <card id="login" title="登录">
+    <card id="login" title="登录-{{ site_name }}">
         <p align="left">
-            <b>WapChat QQ</b>
+            <b>{{ site_name }}</b>
             {% if error %}<b>[{{ error }}]</b>{% endif %}
             {% if success %}<b>[{{ success }}]</b>{% endif %}<br/>
             账号(字母/数字/下划线):<input name="account" type="text" emptyok="false" format="*M" maxlength="{{ limits.account }}"/><br/>

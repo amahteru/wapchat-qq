@@ -19,6 +19,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DB_PATH = os.path.join(DATA_DIR, "wapchat.db")
 TARGET_GROUP_ID = int(os.environ["TARGET_GROUP_ID"])
+SITE_NAME = "WAPChat QQ"
 TZ_UTC8 = timezone(timedelta(hours=8))
 APP_START_TIME = int(time.time())
 

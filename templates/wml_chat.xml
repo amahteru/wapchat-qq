@@ -5,14 +5,14 @@
         <meta http-equiv="Cache-Control" content="max-age=0"/>
     </head>
 
-    <card id="chat" title="WapChat QQ">
+    <card id="chat" title="{{ site_name }}">
         <onevent type="onenterforward">
             <refresh>
                 <setvar name="message" value=""/>
             </refresh>
         </onevent>
         <p>
-            <b>WapChat QQ({{ online_count }}在线)</b> <a href="#menu">[菜单]</a><br/>
+            <b>{{ site_name }} ({{ online_count }}在线)</b> <a href="#menu">[菜单]</a><br/>
             --------<br/>
             {% if notice %}{{ notice }}<br/>{% endif %}
             发言:<input name="message" type="text" emptyok="true" format="*M" maxlength="{{ limits.message }}"/><br/>
@@ -35,7 +35,7 @@
         </p>
     </card>
 
-    <card id="menu" title="菜单">
+    <card id="menu" title="菜单-{{ site_name }}">
         <p>
             <a href="#rename">修改昵称</a><br/>
             <a href="logout">退出登录</a><br/>
@@ -43,7 +43,7 @@
         </p>
     </card>
 
-    <card id="rename" title="修改昵称">
+    <card id="rename" title="修改昵称-{{ site_name }}">
         <p>
             当前昵称: {{ saved_username }}<br/>
             新昵称:<input name="new_name" type="text" emptyok="false" maxlength="{{ limits.nickname }}"/><br/>

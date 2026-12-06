@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}历史记录{% endblock %}
+{% set page_title = "历史记录" %}
 {% block body %}
-{{ ui.header("历史记录") }}
+{{ ui.header(page_title) }}
 {{ ui.search_bar("/history", q, "搜索消息或发送者") }}
 
     <div class="panel">

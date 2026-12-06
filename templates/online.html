@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}在线用户{% endblock %}
+{% set page_title = "在线用户" %}
 {% block body %}
-{{ ui.header("在线用户 (" ~ users|length ~ "人)") }}
+{{ ui.header(page_title ~ " (" ~ users|length ~ "人)") }}
 
     <div class="panel">
         {% if not users %}

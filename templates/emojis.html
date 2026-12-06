@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}颜文字{% endblock %}
+{% set page_title = "颜文字" %}
 {% block css %}
         .kmj-list { text-align: center; }
         .kmj { margin: 0.2em; padding: 0.1em 0.2em; border: 1px solid #999999; background-color: #cccccc; color: #000000; font-size: small; cursor: pointer; }
@@ -9,7 +9,7 @@
 {% endif %}
 {% endblock %}
 {% block body %}
-{{ ui.header("颜文字 (" ~ page ~ "/" ~ total_pages ~ ")") }}
+{{ ui.header(page_title ~ " (" ~ page ~ "/" ~ total_pages ~ ")") }}
 
     <form method="post" action="/emojis?page={{ page }}">
         <div class="input-area">
