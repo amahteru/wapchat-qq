@@ -7,9 +7,11 @@
     <div class="input-area">
         {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
         <form method="post" action="/rename">
-            <span class="label">当前昵称: {{ saved_username }}</span>
-            <input type="text" class="txt" name="new_name" size="12" maxlength="{{ limits.nickname }}" />
-            <input type="submit" class="btn" value="保存" />
+            <div>
+                <span class="label">当前昵称: {{ saved_username }}</span>
+                <input type="text" class="txt" name="new_name" size="12" maxlength="{{ limits.nickname }}" />
+                <input type="submit" class="btn" value="保存" />
+            </div>
         </form>
         <div class="tip">只改显示的昵称，登录账号不变。</div>
     </div>

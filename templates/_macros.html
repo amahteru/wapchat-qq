@@ -7,9 +7,11 @@
 {% macro search_bar(action, q, label) %}
     <div class="input-area">
         <form action="{{ action }}" method="get">
-            <span class="label">{{ label }}:</span>
-            <input type="text" class="txt" name="q" value="{{ q }}" size="12" />
-            <input type="submit" class="btn" value="搜索" />
+            <div>
+                <span class="label">{{ label }}:</span>
+                <input type="text" class="txt" name="q" value="{{ q }}" size="12" />
+                <input type="submit" class="btn" value="搜索" />
+            </div>
         </form>
     </div>
 {% endmacro %}
@@ -20,9 +22,11 @@
             <a href="{{ action }}?page={{ page - 1 }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">[上一页]</a>
         {% endif %}
         <form action="{{ action }}" method="get">
-            {% if q %}<input type="hidden" name="q" value="{{ q }}" />{% endif %}
-            <input type="text" class="txt" name="page" value="{{ page }}" size="3" /> / {{ total_pages }}
-            <input type="submit" class="btn" value="跳" />
+            <div>
+                {% if q %}<input type="hidden" name="q" value="{{ q }}" />{% endif %}
+                <input type="text" class="txt" name="page" value="{{ page }}" size="3" /> / {{ total_pages }}
+                <input type="submit" class="btn" value="跳" />
+            </div>
         </form>
         {% if page < total_pages %}
             <a href="{{ action }}?page={{ page + 1 }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">[下一页]</a>

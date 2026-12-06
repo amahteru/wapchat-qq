@@ -7,17 +7,21 @@
     <div class="input-area">
         {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
         <form method="post" action="/upload/image" enctype="multipart/form-data">
-            <span class="label">发图片:</span>
-            <input type="file" class="file" name="image" accept="image/*" />
-            <input type="submit" class="btn" value="发送图片" />
+            <div>
+                <span class="label">发图片:</span>
+                <input type="file" class="file" name="image" accept="image/*" />
+                <input type="submit" class="btn" value="发送图片" />
+            </div>
         </form>
     </div>
 
     <div class="input-area">
         <form method="post" action="/upload/file" enctype="multipart/form-data">
-            <span class="label">发文件 (最大{{ limits.upload_mb }}MB):</span>
-            <input type="file" class="file" name="file" />
-            <input type="submit" class="btn" value="发送文件" />
+            <div>
+                <span class="label">发文件 (最大{{ limits.upload_mb }}MB):</span>
+                <input type="file" class="file" name="file" />
+                <input type="submit" class="btn" value="发送文件" />
+            </div>
         </form>
     </div>
 
