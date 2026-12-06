@@ -1,9 +1,6 @@
 {% extends "base.html" %}
 {% block css %}
         .online { font-weight: normal; color: #009900; }
-        .msg-title { overflow: hidden; }
-        .msg-title b { float: left; }
-        .msg-actions { float: right; }
 {% endblock %}
 {% block body %}
     <h2>{{ site_name }} <a href="/online" class="online">({{ online_count }}在线)</a>
