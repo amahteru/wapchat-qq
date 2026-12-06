@@ -5,7 +5,7 @@
 {{ ui.header(page_title) }}
 {{ ui.search_bar("/drive", q, "搜索文件名或上传者") }}
 
-    <div class="panel">
+    <div class="list">
         {% for f in files %}
         <div class="msg">
             <div class="msg-title"><b>{{ f.uploader }} {{ f.upload_time }}</b></div>

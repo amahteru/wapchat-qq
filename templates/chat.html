@@ -18,7 +18,7 @@
         <div class="links"><a href="/">[刷新]</a> <a href="/upload">[上传]</a> <a href="/emojis">[颜文字]</a></div>
     </div>
 
-    <div class="panel">
+    <div class="list">
         {% for msg in history|reverse %}
         <div class="msg">
             <div class="msg-title">
@@ -36,5 +36,5 @@
         {% if not history %}<div class="msg">暂无消息。</div>{% endif %}
     </div>
 
-    <div class="panel links"><a href="/">[刷新]</a> <a href="/menu">[菜单]</a></div>
+    <div class="panel"><a href="/">[刷新]</a> <a href="/menu">[菜单]</a></div>
 {% endblock %}

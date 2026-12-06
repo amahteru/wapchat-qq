@@ -4,7 +4,7 @@
 {% block body %}
 {{ ui.header(page_title ~ " (" ~ users|length ~ "人)") }}
 
-    <div class="panel">
+    <div class="list">
         {% if not users %}
             <div class="item">暂无其他人在线。</div>
         {% else %}
