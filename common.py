@@ -1,6 +1,6 @@
 import base64
-import datetime
 import hmac
+import html
 import io
 import json
 import os
@@ -10,11 +10,37 @@ import sqlite3
 import threading
 import time
 from collections import OrderedDict
-from datetime import timezone, timedelta
+from datetime import datetime, timedelta, timezone
 
 import emoji
 from flask import request
 from PIL import Image
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.environ.get("DATA_DIR", "/data")
+DB_PATH = os.path.join(DATA_DIR, "wapchat.db")
+TARGET_GROUP_ID = int(os.environ["TARGET_GROUP_ID"])
+TZ_UTC8 = timezone(timedelta(hours=8))
+APP_START_TIME = int(time.time())
+
+MAX_ACCOUNT_LENGTH = 15
+MAX_NICKNAME_LENGTH = 12
+MAX_REASON_LENGTH = 60
+MAX_MSG_LENGTH = 80
+MAX_UPLOAD_MB = 15
+LIMITS = {
+    "account": MAX_ACCOUNT_LENGTH,
+    "nickname": MAX_NICKNAME_LENGTH,
+    "reason": MAX_REASON_LENGTH,
+    "message": MAX_MSG_LENGTH,
+    "upload_mb": MAX_UPLOAD_MB,
+}
+
+MAX_MESSAGES = 100000
+MAX_IMAGES = 5000
+FILES_TOTAL_LIMIT = 2 * 1024 * 1024 * 1024
+CHAT_CACHE_SIZE = 50
+ONLINE_TIMEOUT = 300
 
 
 class LimitedDict(OrderedDict):
@@ -50,27 +76,10 @@ class LimitedDict(OrderedDict):
             return False
 
 
-TZ_UTC8 = timezone(timedelta(hours=8))
-
-
-DATA_DIR = os.environ.get("DATA_DIR", "/data")
-
-
 os.makedirs(DATA_DIR, exist_ok=True)
-
-
-DB_PATH = os.path.join(DATA_DIR, "wapchat.db")
-
-
 db = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None)
-
-
 db.row_factory = sqlite3.Row
-
-
 db_lock = threading.Lock()
-
-
 db.executescript(
     """
     PRAGMA journal_mode = WAL;
@@ -125,18 +134,6 @@ def load_secret_key():
 SECRET_KEY = load_secret_key()
 
 
-def filter_emoji(text):
-    text = emoji.demojize(text, language="zh")
-    text = re.sub(r":([^:]+):", r"[\1]", text)
-
-    text = re.sub(r"[\U00010000-\U0010ffff\u2600-\u27BF]", "", text)
-
-    return text
-
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
 def read_data_lines(filename):
     with open(os.path.join(BASE_DIR, filename), encoding="utf-8") as f:
         return [line.strip() for line in f if line.strip()]
@@ -149,90 +146,29 @@ def load_qq_faces():
 
 
 QQ_FACES = load_qq_faces()
-
-
 KAOMOJI_LIST = read_data_lines("all_output_result_kmj.txt")
-
-
 BANNED_WORDS = read_data_lines("sensitive_words.txt")
+print(f"[启动] 已加载 {len(QQ_FACES)} 个 QQ 表情、{len(KAOMOJI_LIST)} 个颜文字、{len(BANNED_WORDS)} 个敏感词")
 
 
-print(f"✅ 已加载 {len(QQ_FACES)} 个 QQ 表情、{len(KAOMOJI_LIST)} 个颜文字、{len(BANNED_WORDS)} 个敏感词")
+def filter_emoji(text):
+    text = emoji.demojize(text, delimiters=("[", "]"), language="zh")
+    return re.sub(r"[\U00010000-\U0010ffff☀-➿]", "", text)
 
 
-def load_chat_history():
-    history = db_rows("SELECT * FROM chat_history ORDER BY id DESC LIMIT 50")[::-1]
-    return history, (history[-1]["id"] if history else 0)
+def has_banned_word(text):
+    clean = re.sub(r"[^\w一-龥]", "", text).lower()
+    return any(word.lower() in clean for word in BANNED_WORDS)
 
 
-MAX_MESSAGES = 100000
+def format_size(size):
+    if size < 1024 * 1024:
+        return f"{max(1, round(size / 1024)) if size else 0}KB"
+    return f"{size / 1024 / 1024:.1f}MB"
 
 
-def save_chat_message(msg):
-    db_run(
-        "INSERT INTO chat_history (id, sender_title, text, pure_sender, pure_text, qq_msg_id) "
-        "VALUES (:id, :sender_title, :text, :pure_sender, :pure_text, :qq_msg_id)",
-        {**msg, "qq_msg_id": msg.get("qq_msg_id")},
-    )
-    db_run("DELETE FROM chat_history WHERE id <= ?", (msg["id"] - MAX_MESSAGES,))
-
-
-MAX_IMAGES = 5000
-
-
-def cleanup_old_images():
-    deleted = db_run(
-        "DELETE FROM images WHERE id NOT IN (SELECT id FROM images ORDER BY time DESC LIMIT ?)", (MAX_IMAGES,)
-    )
-    if deleted:
-        print(f"[自动清理] 图片超过{MAX_IMAGES}张，已清理最旧的{deleted}张。")
-
-
-def to_jpeg_b64(data, max_width, max_height, quality):
-    img = Image.open(io.BytesIO(data)).convert("RGB")
-    img.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
-
-    img_io = io.BytesIO()
-    img.save(img_io, "JPEG", quality=quality)
-    return base64.b64encode(img_io.getvalue()).decode("utf-8")
-
-
-def save_image(img_id, b64_data):
-    db_run("INSERT OR REPLACE INTO images (id, data, time) VALUES (?, ?, ?)", (img_id, b64_data, time.time()))
-    cleanup_old_images()
-
-
-chat_history, current_msg_id = load_chat_history()
-
-
-TARGET_GROUP_ID = int(os.environ["TARGET_GROUP_ID"])
-
-
-APP_START_TIME = int(time.time())
-
-
-online_sessions = {}
-
-
-ONLINE_TIMEOUT = 300
-
-
-def get_online_count():
-    current_time = time.time()
-    expired_accounts = [
-        acc
-        for acc, last_active in list(online_sessions.items())
-        if current_time - last_active > ONLINE_TIMEOUT
-    ]
-    for acc in expired_accounts:
-        online_sessions.pop(acc, None)
-    return len(online_sessions)
-
-
-FILES_TOTAL_LIMIT = 2 * 1024 * 1024 * 1024
-
-
-chat_lock = threading.Lock()
+def sign_url(url):
+    return hmac.new(SECRET_KEY.encode("utf-8"), url.encode("utf-8"), "sha256").hexdigest()[:32]
 
 
 def paginate(total, per_page):
@@ -248,51 +184,82 @@ def search_query(q, *fields):
     return "WHERE " + " OR ".join(f"{field} LIKE ? ESCAPE '\\'" for field in fields), (pattern,) * len(fields)
 
 
-def format_size(size):
-    if size < 1024 * 1024:
-        return f"{max(1, round(size / 1024))}KB"
-    return f"{size / 1024 / 1024:.1f}MB"
+chat_history = db_rows("SELECT * FROM chat_history ORDER BY id DESC LIMIT ?", (CHAT_CACHE_SIZE,))[::-1]
+current_msg_id = chat_history[-1]["id"] if chat_history else 0
+chat_lock = threading.Lock()
 
 
-def has_banned_word(text):
-    clean = re.sub(r"[^\w\u4e00-\u9fa5]", "", text).lower()
-    return any(word.lower() in clean for word in BANNED_WORDS)
-
-
-def add_chat_message(title, text, pure_sender, pure_text, **extra):
+def add_chat_message(title, text, pure_sender, pure_text, qq_msg_id=None):
     global current_msg_id
     with chat_lock:
         current_msg_id += 1
-        now = datetime.datetime.now(TZ_UTC8).strftime("%H:%M:%S")
-        new_msg = {
+        msg = {
             "id": current_msg_id,
-            "sender_title": f"{title} {now}",
+            "sender_title": f"{title} {datetime.now(TZ_UTC8).strftime('%H:%M:%S')}",
             "text": text,
             "pure_sender": pure_sender,
             "pure_text": pure_text,
-            **extra,
+            "qq_msg_id": qq_msg_id,
         }
-        chat_history.append(new_msg)
-        if len(chat_history) > 50:
+        chat_history.append(msg)
+        if len(chat_history) > CHAT_CACHE_SIZE:
             chat_history.pop(0)
-    save_chat_message(new_msg)
-    return new_msg
+    db_run(
+        "INSERT INTO chat_history (id, sender_title, text, pure_sender, pure_text, qq_msg_id) "
+        "VALUES (:id, :sender_title, :text, :pure_sender, :pure_text, :qq_msg_id)",
+        msg,
+    )
+    db_run("DELETE FROM chat_history WHERE id <= ?", (msg["id"] - MAX_MESSAGES,))
 
 
-def sign_url(url):
-    return hmac.new(
-        SECRET_KEY.encode("utf-8"), url.encode("utf-8"), "sha256"
-    ).hexdigest()[:32]
+def to_jpeg_b64(data, max_width, max_height, quality):
+    img = Image.open(io.BytesIO(data)).convert("RGB")
+    img.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
+    img_io = io.BytesIO()
+    img.save(img_io, "JPEG", quality=quality)
+    return base64.b64encode(img_io.getvalue()).decode("utf-8")
 
 
-def cleanup_old_files(max_total=FILES_TOTAL_LIMIT):
+def save_image(img_id, b64_data):
+    db_run("INSERT OR REPLACE INTO images (id, data, time) VALUES (?, ?, ?)", (img_id, b64_data, time.time()))
+    deleted = db_run(
+        "DELETE FROM images WHERE id NOT IN (SELECT id FROM images ORDER BY time DESC LIMIT ?)", (MAX_IMAGES,)
+    )
+    if deleted:
+        print(f"[自动清理] 图片超过{MAX_IMAGES}张，已清理最旧的{deleted}张。")
+
+
+def cleanup_old_files():
     total = 0
     old_ids = []
     for row in db_rows("SELECT id, size FROM files ORDER BY time DESC"):
         total += row["size"]
-        if total > max_total:
+        if total > FILES_TOTAL_LIMIT:
             old_ids.append(row["id"])
     for file_id in old_ids:
         db_run("DELETE FROM files WHERE id = ?", (file_id,))
     if old_ids:
         print(f"[自动清理] 网盘超过容量上限，已清理 {len(old_ids)} 个最旧的文件。")
+
+
+online_sessions = {}
+
+
+def mark_online(account):
+    online_sessions[account] = time.time()
+
+
+def online_accounts():
+    now = time.time()
+    for account, last_active in list(online_sessions.items()):
+        if now - last_active > ONLINE_TIMEOUT:
+            online_sessions.pop(account, None)
+    return list(online_sessions)
+
+
+def file_tag(filename):
+    return f'<span class="file-tag">[文件: {html.escape(filename)}]</span>'
+
+
+def image_link(img_id):
+    return f'<a href="/image/{img_id}">[查看]</a>'

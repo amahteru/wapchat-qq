@@ -3,16 +3,21 @@
 {% block title %}菜单{% endblock %}
 {% block css %}
         .item a { display: block; }
+        .history { color: #ff6600; }
+        .drive { color: #009900; }
+        .people { color: #009999; }
+        .theme { color: #666666; }
+        .logout { color: #ff0000; }
 {% endblock %}
 {% block body %}
 {{ ui.header("菜单") }}
 
     <div class="panel">
-        <div class="item"><a href="/history" style="color:#ff6600;">历史记录</a></div>
-        <div class="item"><a href="/drive" style="color:#009900;">群网盘</a></div>
-        <div class="item"><a href="/online" style="color:#009999;">在线用户</a></div>
+        <div class="item"><a href="/history" class="history">历史记录</a></div>
+        <div class="item"><a href="/drive" class="drive">群网盘</a></div>
+        <div class="item"><a href="/online" class="people">在线用户</a></div>
         <div class="item"><a href="/rename">修改昵称</a></div>
-        <div class="item"><a href="/toggle_theme" style="color:#666666;">{% if theme == 'dark' %}日间模式{% else %}夜间模式{% endif %}</a></div>
-        <div class="item"><a href="/logout" style="color:#ff0000;">退出登录</a></div>
+        <div class="item"><a href="/toggle_theme" class="theme">{% if theme == 'dark' %}日间模式{% else %}夜间模式{% endif %}</a></div>
+        <div class="item"><a href="/logout" class="logout">退出登录</a></div>
     </div>
 {% endblock %}

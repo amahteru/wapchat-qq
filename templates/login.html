@@ -11,7 +11,7 @@
         <form method="post" action="/login">
             <div class="field">
                 <span class="label">账号(字母/数字/下划线):</span>
-                <input type="text" class="txt" name="account" size="16" maxlength="15" />
+                <input type="text" class="txt" name="account" size="16" maxlength="{{ limits.account }}" />
             </div>
             <div class="field">
                 <span class="label">密码:</span>
@@ -19,7 +19,7 @@
             </div>
             <div class="field">
                 <span class="label">申请理由(仅注册时填):</span>
-                <input type="text" class="txt" name="reason" size="16" maxlength="60" />
+                <input type="text" class="txt" name="reason" size="16" maxlength="{{ limits.reason }}" />
             </div>
             <input type="submit" class="btn" name="login_btn" value="登录" />
             <input type="submit" class="btn" name="register_btn" value="注册" />

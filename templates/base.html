@@ -27,18 +27,22 @@
         .msg-title { margin-bottom: 0.1em; }
         .item-meta { color: #666666; }
         .reply-text, .action-reply { color: #ff6600; }
+        .file-tag { color: #009900; }
+        .muted, .system { font-size: small; }
+        .muted { color: #666666; }
+        .system { color: #ff6600; }
         .nav { padding: 0.2em; text-align: center; }
         .nav form { display: inline; }
 {% block css %}{% endblock %}
 {% if theme == 'dark' %}
-        body { background-color: #000000 !important; color: #999999 !important; }
-        h2 { color: #cccccc !important; }
-        h2, .input-area { border-bottom-color: #333333 !important; }
-        .msg, .item { border-bottom-color: #333333 !important; }
-        .tip, .item-meta { color: #999999 !important; }
-        .txt { background-color: #000000 !important; color: #ffffff !important; border-color: #333333 !important; }
-        .btn, .kmj { background-color: #333333 !important; color: #cccccc !important; border-color: #333333 !important; }
-        .notice { color: #ff9933 !important; }
+        body { background-color: #000000; color: #999999; }
+        h2 { color: #cccccc; }
+        h2, .input-area { border-bottom-color: #333333; }
+        .msg, .item { border-bottom-color: #333333; }
+        .tip, .item-meta, .muted { color: #999999; }
+        .txt { background-color: #000000; color: #ffffff; border-color: #333333; }
+        .btn, .kmj { background-color: #333333; color: #cccccc; border-color: #333333; }
+        .notice, .system { color: #ff9933; }
 {% endif %}
     </style>
 </head>

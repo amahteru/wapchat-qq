@@ -15,7 +15,7 @@
 
     <div class="input-area">
         <form method="post" action="/upload/file" enctype="multipart/form-data">
-            <span class="label">发文件 (最大15MB):</span>
+            <span class="label">发文件 (最大{{ limits.upload_mb }}MB):</span>
             <input type="file" class="file" name="file" />
             <input type="submit" class="btn" value="发送文件" />
         </form>

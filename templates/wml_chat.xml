@@ -4,7 +4,7 @@
     <head>
         <meta http-equiv="Cache-Control" content="max-age=0"/>
     </head>
-    
+
     <card id="chat" title="WapChat QQ">
         <onevent type="onenterforward">
             <refresh>
@@ -15,7 +15,7 @@
             <b>WapChat QQ({{ online_count }}在线)</b> <a href="#menu">[菜单]</a><br/>
             --------<br/>
             {% if notice %}{{ notice }}<br/>{% endif %}
-            发言:<input name="message" type="text" emptyok="true" format="*M" maxlength="80"/><br/>
+            发言:<input name="message" type="text" emptyok="true" format="*M" maxlength="{{ limits.message }}"/><br/>
             <anchor>[发送]
                 <go href="./" method="post">
                     <postfield name="message" value="$(message)"/>
@@ -46,9 +46,9 @@
     <card id="rename" title="修改昵称">
         <p>
             当前昵称: {{ saved_username }}<br/>
-            新昵称:<input name="new_name" type="text" emptyok="false"/><br/>
+            新昵称:<input name="new_name" type="text" emptyok="false" maxlength="{{ limits.nickname }}"/><br/>
             <anchor>[保存]
-                <go href="rename_wml" method="post">
+                <go href="rename" method="post">
                     <postfield name="new_name" value="$(new_name)"/>
                 </go>
             </anchor><br/>

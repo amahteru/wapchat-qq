@@ -5,18 +5,11 @@ import re
 
 from ip2region import searcher, util
 
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
+from common import BASE_DIR
 
 IP2REGION_DIR = os.path.join(BASE_DIR, "data")
-
-
 UNKNOWN = "未知地域"
-
-
 PROVINCE_SUFFIX_RE = re.compile(r"(省|市|特别行政区)$")
-
 
 with open(os.path.join(BASE_DIR, "country_zh.json"), encoding="utf-8") as f:
     COUNTRY_NAMES = json.load(f)

@@ -3,7 +3,7 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl libgcrypt20 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 RUN --mount=type=bind,source=vendor/release,target=/tmp/napcat bash /tmp/napcat/install.sh
 

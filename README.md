@@ -60,16 +60,17 @@
 
 ### 2. 运行容器
 
-需要设置两个环境变量：
+只需要设置一个环境变量：
 
 | 变量名 (Key) | 说明 / 示例值 (Value) |
 | :--- | :--- |
 | `TARGET_GROUP_ID` | 需要互通的 QQ 群号 (纯数字，例如 `123456789`)。 |
-| `BOT_QQ` | 挂机做机器人的 QQ 小号 (纯数字，例如 `123456789`)。 |
+
+机器人小号不用填：第一次启动时扫码登录，之后重启会自动快速登录这个账号。
 
 登录会话密钥和内部 Webhook 令牌都会自动生成，不需要填写。网站默认监听 `7860` 端口，平台通过 `PORT` 环境变量指定其他端口时会自动使用。
 
-网站数据保存在容器的 `/data` 目录，机器人的登录状态保存在 `/root/.config/QQ` 目录。要让重启和重新部署后数据不丢、也不用再扫码，需要：
+网站数据保存在容器的 `/data` 目录，机器人的登录状态和 NapCat 配置保存在 `/root/.config/QQ` 目录。要让重启和重新部署后数据不丢、也不用再扫码，需要：
 
 1. 把 `/data` 和 `/root/.config/QQ` 挂成持久化存储 (volume/磁盘)。
 2. 固定容器的主机名和 MAC 地址。QQ 会把登录状态和设备绑定，Docker 每次新建容器都会随机生成这两个值，不固定的话 QQ 会当成新设备，要求重新扫码。
@@ -78,7 +79,7 @@
 
 ```bash
 DOCKER_BUILDKIT=1 docker build -t wapchat-qq .
-docker run -d --name wapchat-qq --restart=always --hostname wapchat-qq --mac-address 02:42:ac:11:00:42 -p 7860:7860 -e TARGET_GROUP_ID=123456789 -e BOT_QQ=123456789 -v wapchat-qq-data:/data -v wapchat-qq-login:/root/.config/QQ wapchat-qq
+docker run -d --name wapchat-qq --restart=always --hostname wapchat-qq --mac-address 02:42:ac:11:00:42 -p 7860:7860 -e TARGET_GROUP_ID=123456789 -v wapchat-qq-data:/data -v wapchat-qq-login:/root/.config/QQ wapchat-qq
 ```
 
 实测容器在 QQ 登录前约占 300MB 内存，登录后约 400MB，建议给容器至少 1GB 内存。会自动休眠的免费托管套餐不适合：休眠期间机器人离线。不能自定义主机名和 MAC 地址的托管平台，每次重新部署后都需要重新扫码。
