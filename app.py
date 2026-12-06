@@ -27,7 +27,7 @@ from flask import (
 from flask_compress import Compress
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from accounts import get_active_account, get_real_ip, get_user, nickname, process_login_form, set_nickname
+from accounts import get_active_account, get_user, nickname, process_login_form, set_nickname
 from common import (
     KAOMOJI_LIST,
     LIMITS,
@@ -35,7 +35,6 @@ from common import (
     SECRET_KEY,
     TARGET_GROUP_ID,
     TZ_UTC8,
-    add_chat_message,
     chat_history,
     cleanup_old_files,
     db_row,
@@ -51,11 +50,10 @@ from common import (
     save_image,
     search_query,
     sign_url,
-    to_jpeg_b64,
+    to_jpeg,
 )
-from location import get_ip_location
 from qq import onebot, send_group, text_seg
-from sending import qq_header, send_web_message, web_header
+from sending import add_web_message, qq_header, send_web_message, web_author
 from webhook import receive_qq_msg
 
 MESSAGES_PER_PAGE = 10
@@ -309,27 +307,19 @@ def upload_image(account):
 
     try:
         image_bytes = file.read()
-        qq_image = to_jpeg_b64(image_bytes, 800, 800, 80)
-        web_image = to_jpeg_b64(image_bytes, 240, 100000, 70)
-        username = nickname(account)
-        location = get_ip_location(get_real_ip())
-
+        qq_image = to_jpeg(image_bytes, 800, 800, 80)
+        web_image = to_jpeg(image_bytes, 240, 100000, 70)
+        username, location = web_author(account)
         qq_msg_id = send_group(
             [
                 text_seg(f"{qq_header(location, username)}\n"),
-                {"type": "image", "data": {"file": f"base64://{qq_image}"}},
+                {"type": "image", "data": {"file": "base64://" + base64.b64encode(qq_image).decode()}},
             ],
             timeout=8,
         )
-        img_id = hashlib.md5(web_image.encode("utf-8")).hexdigest()[:16]
+        img_id = hashlib.md5(web_image).hexdigest()[:16]
         save_image(img_id, web_image)
-        add_chat_message(
-            "网页",
-            f"{web_header(location, username)}[图片] {image_link(img_id)}",
-            username,
-            "[图片]",
-            qq_msg_id=qq_msg_id,
-        )
+        add_web_message(username, location, f"[图片] {image_link(img_id)}", "[图片]", qq_msg_id)
     except Exception as e:
         print(f"[上传] 图片发送失败: {e}")
         return back_to_upload("图片发送失败，请稍后再试。")
@@ -350,9 +340,8 @@ def upload_file(account):
         return back_to_upload("不能发送空文件。")
 
     try:
-        username = nickname(account)
-        location = get_ip_location(get_real_ip())
-        resp = onebot(
+        username, location = web_author(account)
+        onebot(
             "upload_group_file",
             {
                 "group_id": TARGET_GROUP_ID,
@@ -361,8 +350,6 @@ def upload_file(account):
             },
             timeout=60,
         )
-        if resp.get("status") != "ok":
-            raise RuntimeError(resp.get("wording") or resp.get("message") or "机器人返回失败")
 
         file_id = str(uuid.uuid4())
         db_run(
@@ -372,13 +359,8 @@ def upload_file(account):
         cleanup_old_files()
 
         qq_msg_id = send_group([text_seg(f"{qq_header(location, username)} [文件: {filename}]")], timeout=3)
-        add_chat_message(
-            "网页",
-            f'{web_header(location, username)}{file_tag(filename)} <a href="{file_link(file_id, filename)}">[下载]</a>',
-            username,
-            f"[文件: {filename}]",
-            qq_msg_id=qq_msg_id,
-        )
+        body = f'{file_tag(filename)} <a href="{file_link(file_id, filename)}">[下载]</a>'
+        add_web_message(username, location, body, f"[文件: {filename}]", qq_msg_id)
     except Exception as e:
         print(f"[上传] 文件发送失败: {e}")
         return back_to_upload("文件发送失败，请稍后再试。")
@@ -415,7 +397,7 @@ def view_image(account, img_id):
     data = db_value("SELECT data FROM images WHERE id = ?", (img_id,))
     if not data:
         return error_page("图片已被清理或不存在。", 404)
-    return Response(base64.b64decode(data), mimetype="image/jpeg")
+    return Response(data, mimetype="image/jpeg")
 
 
 @app.route("/download/<file_id>/<path:filename>")

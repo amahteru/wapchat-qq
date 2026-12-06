@@ -25,6 +25,16 @@ def web_header(location, username):
     return f"[网页-{html.escape(location)}]{html.escape(username)}: "
 
 
+def web_author(account):
+    return nickname(account), get_ip_location(get_real_ip())
+
+
+def add_web_message(username, location, body, pure_text, qq_msg_id, reply_html=""):
+    add_chat_message(
+        "网页", f"{reply_html}{web_header(location, username)}{body}", username, pure_text, qq_msg_id=qq_msg_id
+    )
+
+
 def highlight_mentions(safe_text):
     return re.sub(MENTION_RE, lambda m: f'<span class="action-reply">{m.group(0)}</span>', safe_text)
 
@@ -71,7 +81,7 @@ def send_web_message(account, raw_text):
     if not clean_text:
         return "回复内容不能为空。"
 
-    username = nickname(account)
+    username, location = web_author(account)
     client_ip = get_real_ip()
     now = time.time()
     error = check_message(account, msg_text, now)
@@ -99,7 +109,6 @@ def send_web_message(account, raw_text):
                 f'<span class="reply-text">[回复 @{html.escape(t_sender)}: {html.escape(t_text)}]</span><br/>'
             )
 
-    location = get_ip_location(client_ip)
     segments = reply_segments + [text_seg(f"{reply_prefix_qq}{qq_header(location, username)} ")]
     segments += mention_segments(clean_text)
     segments = [seg for seg in segments if seg["type"] != "text" or seg["data"]["text"]]
@@ -111,11 +120,5 @@ def send_web_message(account, raw_text):
         return "连接 QQ 机器人失败，请稍后再试。"
 
     safe_text = highlight_mentions(html.escape(clean_text).replace("\n", "<br/>"))
-    add_chat_message(
-        "网页",
-        f"{reply_prefix_web}{web_header(location, username)}{safe_text}",
-        username,
-        clean_text,
-        qq_msg_id=qq_msg_id,
-    )
+    add_web_message(username, location, safe_text, clean_text, qq_msg_id, reply_html=reply_prefix_web)
     return None

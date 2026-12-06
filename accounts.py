@@ -186,7 +186,7 @@ def is_group_manager(data):
     if not role:
         try:
             payload = {"group_id": TARGET_GROUP_ID, "user_id": int(sender["user_id"]), "no_cache": True}
-            role = (onebot("get_group_member_info", payload, timeout=2).get("data") or {}).get("role")
+            role = onebot("get_group_member_info", payload, timeout=2).get("role")
         except Exception as e:
             print(f"[群指令] 查询群成员身份失败: {e}")
     return role in ("owner", "admin")
@@ -195,7 +195,8 @@ def is_group_manager(data):
 def send_private(qq, text):
     try:
         payload = {"user_id": int(qq), "group_id": TARGET_GROUP_ID, "message": [text_seg(text)]}
-        return onebot("send_private_msg", payload, timeout=5).get("status") == "ok"
+        onebot("send_private_msg", payload, timeout=5)
+        return True
     except Exception as e:
         print(f"[群指令] 机器人私聊失败: {e}")
         return False

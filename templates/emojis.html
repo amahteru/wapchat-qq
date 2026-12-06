@@ -4,6 +4,9 @@
 {% block css %}
         .kmj-list { text-align: center; }
         .kmj { margin: 0.2em; padding: 0.1em 0.2em; border: 1px solid #999999; background-color: #cccccc; color: #000000; font-size: small; cursor: pointer; }
+{% if theme == 'dark' %}
+        .kmj { background-color: #333333; color: #cccccc; border-color: #333333; }
+{% endif %}
 {% endblock %}
 {% block body %}
 {{ ui.header("颜文字 (" ~ page ~ "/" ~ total_pages ~ ")") }}

@@ -1,4 +1,3 @@
-import base64
 import hmac
 import html
 import io
@@ -92,7 +91,7 @@ db.executescript(
         pure_sender TEXT, pure_text TEXT, qq_msg_id INTEGER
     );
     CREATE INDEX IF NOT EXISTS chat_history_qq_msg_id ON chat_history (qq_msg_id);
-    CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data TEXT, time REAL);
+    CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data BLOB, time REAL);
     CREATE INDEX IF NOT EXISTS images_time ON images (time);
     CREATE TABLE IF NOT EXISTS files (
         id TEXT PRIMARY KEY, filename TEXT, data BLOB, size INTEGER, uploader TEXT, time REAL
@@ -151,7 +150,7 @@ BANNED_WORDS = read_data_lines("sensitive_words.txt")
 print(f"[启动] 已加载 {len(QQ_FACES)} 个 QQ 表情、{len(KAOMOJI_LIST)} 个颜文字、{len(BANNED_WORDS)} 个敏感词")
 
 
-CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f￾￿]")
 
 
 def strip_control(text):
@@ -219,16 +218,16 @@ def add_chat_message(title, text, pure_sender, pure_text, qq_msg_id=None):
     db_run("DELETE FROM chat_history WHERE id <= ?", (msg["id"] - MAX_MESSAGES,))
 
 
-def to_jpeg_b64(data, max_width, max_height, quality):
+def to_jpeg(data, max_width, max_height, quality):
     img = Image.open(io.BytesIO(data)).convert("RGB")
     img.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
     img_io = io.BytesIO()
     img.save(img_io, "JPEG", quality=quality)
-    return base64.b64encode(img_io.getvalue()).decode("utf-8")
+    return img_io.getvalue()
 
 
-def save_image(img_id, b64_data):
-    db_run("INSERT OR REPLACE INTO images (id, data, time) VALUES (?, ?, ?)", (img_id, b64_data, time.time()))
+def save_image(img_id, data):
+    db_run("INSERT OR REPLACE INTO images (id, data, time) VALUES (?, ?, ?)", (img_id, data, time.time()))
     deleted = db_run(
         "DELETE FROM images WHERE id NOT IN (SELECT id FROM images ORDER BY time DESC LIMIT ?)", (MAX_IMAGES,)
     )

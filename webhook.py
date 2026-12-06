@@ -23,7 +23,7 @@ from common import (
     image_link,
     save_image,
     sign_url,
-    to_jpeg_b64,
+    to_jpeg,
 )
 from qq import clean_qq_name, get_qq_name, name_to_qq_cache, onebot
 from sending import highlight_mentions
@@ -74,7 +74,7 @@ def image_text(url):
         try:
             resp = requests.get(url, timeout=5)
             resp.raise_for_status()
-            save_image(img_id, to_jpeg_b64(resp.content, 240, 100000, 70))
+            save_image(img_id, to_jpeg(resp.content, 240, 100000, 70))
         except Exception as e:
             print(f"[收消息] 保存群图片失败: {e}")
             return "[图片]"
@@ -128,18 +128,16 @@ def reply_quote(msg_id):
     reply_text = ""
     if msg_id:
         try:
-            resp = onebot("get_msg", {"message_id": msg_id}, timeout=1.5)
-            if resp.get("status") == "ok":
-                orig = resp.get("data") or {}
-                if orig.get("sender", {}).get("user_id"):
-                    reply_sender = get_qq_name(orig["sender"]["user_id"])
-                parts = {"text": None, "image": "[图片]", "face": "[表情]"}
-                for seg in orig.get("message", []):
-                    if seg["type"] in parts:
-                        reply_text += parts[seg["type"]] or seg["data"].get("text", "")
-                reply_text = reply_text.replace("\n", " ").replace("\r", "")
-                if len(reply_text) > 18:
-                    reply_text = reply_text[:18] + "..."
+            orig = onebot("get_msg", {"message_id": msg_id}, timeout=1.5)
+            if orig.get("sender", {}).get("user_id"):
+                reply_sender = get_qq_name(orig["sender"]["user_id"])
+            parts = {"text": None, "image": "[图片]", "face": "[表情]"}
+            for seg in orig.get("message", []):
+                if seg["type"] in parts:
+                    reply_text += parts[seg["type"]] or seg["data"].get("text", "")
+            reply_text = reply_text.replace("\n", " ").replace("\r", "")
+            if len(reply_text) > 18:
+                reply_text = reply_text[:18] + "..."
         except Exception as e:
             print(f"[收消息] 提取回复内容失败: {e}")
     if not reply_text:
@@ -247,9 +245,7 @@ def handle_group_upload(data):
     if not file_url and file_info.get("id"):
         try:
             payload = {"group_id": TARGET_GROUP_ID, "file_id": file_info["id"], "busid": file_info.get("busid", "")}
-            resp = onebot("get_group_file_url", payload, timeout=2)
-            if resp.get("status") == "ok":
-                file_url = (resp.get("data") or {}).get("url", "")
+            file_url = onebot("get_group_file_url", payload, timeout=2).get("url", "")
         except Exception as e:
             print(f"[收消息] 获取群文件下载链接失败: {e}")
 
