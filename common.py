@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import time
 from collections import OrderedDict
@@ -14,7 +15,6 @@ from datetime import timezone, timedelta
 import emoji
 from flask import request
 from PIL import Image
-from pymongo import MongoClient, ReturnDocument
 
 
 class LimitedDict(OrderedDict):
@@ -53,60 +53,73 @@ class LimitedDict(OrderedDict):
 TZ_UTC8 = timezone(timedelta(hours=8))
 
 
-MONGO_URI = os.environ["MONGO_URI"]
+DATA_DIR = os.environ.get("DATA_DIR", "/data")
 
 
-client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
+os.makedirs(DATA_DIR, exist_ok=True)
 
 
-db = client["nokia_qq_db"]
+DB_PATH = os.path.join(DATA_DIR, "wapchat.db")
 
 
-users_collection = db["users"]
+db = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None)
 
 
-chat_collection = db["chat_history"]
+db.row_factory = sqlite3.Row
 
 
-images_collection = db["images"]
+db_lock = threading.Lock()
 
 
-files_collection = db["files"]
+db.executescript(
+    """
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS users (
+        account TEXT PRIMARY KEY, password TEXT, nickname TEXT, ip TEXT,
+        status TEXT, reason TEXT, location TEXT, time REAL
+    );
+    CREATE TABLE IF NOT EXISTS chat_history (
+        id INTEGER PRIMARY KEY, sender_title TEXT, text TEXT,
+        pure_sender TEXT, pure_text TEXT, qq_msg_id INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS chat_history_qq_msg_id ON chat_history (qq_msg_id);
+    CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data TEXT, time REAL);
+    CREATE INDEX IF NOT EXISTS images_time ON images (time);
+    CREATE TABLE IF NOT EXISTS files (
+        id TEXT PRIMARY KEY, filename TEXT, data BLOB, size INTEGER, uploader TEXT, time REAL
+    );
+    CREATE INDEX IF NOT EXISTS files_time ON files (time);
+    CREATE INDEX IF NOT EXISTS files_filename ON files (filename);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+    """
+)
 
 
-settings_collection = db["settings"]
+def db_run(sql, params=()):
+    with db_lock:
+        return db.execute(sql, params).rowcount
 
 
-def wait_for_mongo():
-    delay = 2
-    while True:
-        try:
-            client.admin.command("ping")
-            return
-        except Exception as e:
-            print(f"连接 MongoDB 失败，{delay} 秒后重试: {e}")
-            time.sleep(delay)
-            delay = min(delay * 2, 60)
+def db_rows(sql, params=()):
+    with db_lock:
+        return [dict(row) for row in db.execute(sql, params)]
 
 
-wait_for_mongo()
+def db_row(sql, params=()):
+    with db_lock:
+        row = db.execute(sql, params).fetchone()
+    return dict(row) if row else None
 
 
-chat_collection.create_index("id")
-chat_collection.create_index("qq_msg_id")
-images_collection.create_index("time")
-files_collection.create_index("time")
-files_collection.create_index("filename")
+def db_value(sql, params=()):
+    with db_lock:
+        row = db.execute(sql, params).fetchone()
+    return row[0] if row else None
 
 
 def load_secret_key():
-    doc = settings_collection.find_one_and_update(
-        {"_id": "flask_secret_key"},
-        {"$setOnInsert": {"value": secrets.token_hex(32)}},
-        upsert=True,
-        return_document=ReturnDocument.AFTER,
-    )
-    return doc["value"]
+    db_run("INSERT OR IGNORE INTO settings (key, value) VALUES ('flask_secret_key', ?)", (secrets.token_hex(32),))
+    return db_value("SELECT value FROM settings WHERE key = 'flask_secret_key'")
 
 
 SECRET_KEY = load_secret_key()
@@ -148,32 +161,31 @@ print(f"✅ 已加载 {len(QQ_FACES)} 个 QQ 表情、{len(KAOMOJI_LIST)} 个颜
 
 
 def load_chat_history():
-    history = list(chat_collection.find({}, {"_id": 0}).sort("id", -1).limit(50))
-    history.reverse()
+    history = db_rows("SELECT * FROM chat_history ORDER BY id DESC LIMIT 50")[::-1]
     return history, (history[-1]["id"] if history else 0)
 
 
-def save_chat_message(msg_dict):
-    try:
-        chat_collection.insert_one(msg_dict.copy())
-        if msg_dict["id"] > 5000:
-            chat_collection.delete_many({"id": {"$lte": msg_dict["id"] - 5000}})
-    except Exception as e:
-        print(f"写入云端聊天记录失败: {e}")
+MAX_MESSAGES = 100000
 
 
-MAX_IMAGES = 500
+def save_chat_message(msg):
+    db_run(
+        "INSERT INTO chat_history (id, sender_title, text, pure_sender, pure_text, qq_msg_id) "
+        "VALUES (:id, :sender_title, :text, :pure_sender, :pure_text, :qq_msg_id)",
+        {**msg, "qq_msg_id": msg.get("qq_msg_id")},
+    )
+    db_run("DELETE FROM chat_history WHERE id <= ?", (msg["id"] - MAX_MESSAGES,))
+
+
+MAX_IMAGES = 5000
 
 
 def cleanup_old_images():
-    try:
-        delete_count = images_collection.count_documents({}) - MAX_IMAGES
-        if delete_count > 0:
-            old_ids = [img["_id"] for img in images_collection.find({}, {"_id": 1}).sort("time", 1).limit(delete_count)]
-            images_collection.delete_many({"_id": {"$in": old_ids}})
-            print(f"[自动清理] 图片超过{MAX_IMAGES}张，已清理最旧的{len(old_ids)}张。")
-    except Exception as e:
-        print(f"图床自动清理失败: {e}")
+    deleted = db_run(
+        "DELETE FROM images WHERE id NOT IN (SELECT id FROM images ORDER BY time DESC LIMIT ?)", (MAX_IMAGES,)
+    )
+    if deleted:
+        print(f"[自动清理] 图片超过{MAX_IMAGES}张，已清理最旧的{deleted}张。")
 
 
 def to_jpeg_b64(data, max_width, max_height, quality):
@@ -186,9 +198,7 @@ def to_jpeg_b64(data, max_width, max_height, quality):
 
 
 def save_image(img_id, b64_data):
-    images_collection.replace_one(
-        {"_id": img_id}, {"data": b64_data, "time": time.time()}, upsert=True
-    )
+    db_run("INSERT OR REPLACE INTO images (id, data, time) VALUES (?, ?, ?)", (img_id, b64_data, time.time()))
     cleanup_old_images()
 
 
@@ -219,7 +229,7 @@ def get_online_count():
     return len(online_sessions)
 
 
-FILES_TOTAL_LIMIT = 250 * 1024 * 1024
+FILES_TOTAL_LIMIT = 2 * 1024 * 1024 * 1024
 
 
 chat_lock = threading.Lock()
@@ -233,9 +243,9 @@ def paginate(total, per_page):
 
 def search_query(q, *fields):
     if not q:
-        return {}
-    pattern = {"$regex": re.escape(q), "$options": "i"}
-    return {"$or": [{field: pattern} for field in fields]}
+        return "", ()
+    pattern = "%" + re.sub(r"([\\%_])", r"\\\1", q) + "%"
+    return "WHERE " + " OR ".join(f"{field} LIKE ? ESCAPE '\\'" for field in fields), (pattern,) * len(fields)
 
 
 def format_size(size):
@@ -276,15 +286,13 @@ def sign_url(url):
 
 
 def cleanup_old_files(max_total=FILES_TOTAL_LIMIT):
-    try:
-        total = 0
-        old_ids = []
-        for doc in files_collection.find({}, {"_id": 1, "size": 1}).sort("time", -1):
-            total += doc["size"]
-            if total > max_total:
-                old_ids.append(doc["_id"])
-        if old_ids:
-            files_collection.delete_many({"_id": {"$in": old_ids}})
-            print(f"[自动清理] 网盘超过容量上限，已清理 {len(old_ids)} 个最旧的文件。")
-    except Exception as e:
-        print(f"网盘自动清理失败: {e}")
+    total = 0
+    old_ids = []
+    for row in db_rows("SELECT id, size FROM files ORDER BY time DESC"):
+        total += row["size"]
+        if total > max_total:
+            old_ids.append(row["id"])
+    for file_id in old_ids:
+        db_run("DELETE FROM files WHERE id = ?", (file_id,))
+    if old_ids:
+        print(f"[自动清理] 网盘超过容量上限，已清理 {len(old_ids)} 个最旧的文件。")

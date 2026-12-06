@@ -14,10 +14,10 @@ from common import (
     QQ_FACES,
     TARGET_GROUP_ID,
     add_chat_message,
-    chat_collection,
     chat_history,
+    db_run,
+    db_value,
     filter_emoji,
-    images_collection,
     save_image,
     sign_url,
     to_jpeg_b64,
@@ -80,7 +80,7 @@ def receive_qq_msg():
                 saved = False
                 if img_url:
                     img_id = hashlib.md5(img_url.encode("utf-8")).hexdigest()[:16]
-                    saved = images_collection.find_one({"_id": img_id}, {"_id": 1}) is not None
+                    saved = db_value("SELECT 1 FROM images WHERE id = ?", (img_id,)) is not None
                     if not saved:
                         try:
                             resp = requests.get(img_url, timeout=5)
@@ -245,10 +245,8 @@ def receive_qq_msg():
 
         elif notice_type == "group_recall":
             recalled_qq_msg_id = data["message_id"]
-            id_filter = {"qq_msg_id": recalled_qq_msg_id}
-
-            original_msg = chat_collection.find_one(id_filter)
-            if original_msg and original_msg["pure_text"] != RECALLED_TEXT:
+            original_text = db_value("SELECT pure_text FROM chat_history WHERE qq_msg_id = ?", (recalled_qq_msg_id,))
+            if original_text is not None and original_text != RECALLED_TEXT:
                 operator_name = get_qq_name(operator_qq)
                 sys_msg_text = f"{operator_name} 撤回了一条消息"
 
@@ -258,12 +256,10 @@ def receive_qq_msg():
                         m["pure_text"] = RECALLED_TEXT
                         break
 
-                try:
-                    chat_collection.update_many(
-                        id_filter, {"$set": {"text": RECALLED_HTML, "pure_text": RECALLED_TEXT}}
-                    )
-                except Exception as e:
-                    print(f"云端更新撤回状态失败: {e}")
+                db_run(
+                    "UPDATE chat_history SET text = ?, pure_text = ? WHERE qq_msg_id = ?",
+                    (RECALLED_HTML, RECALLED_TEXT, recalled_qq_msg_id),
+                )
 
         elif notice_type == "group_upload" and user_qq != str(data["self_id"]):
             user_name = get_qq_name(user_qq)

@@ -1,24 +1,25 @@
+import os
 import re
 import secrets
+import sqlite3
 import time
 
 from flask import request, session
-from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from common import (
     APP_START_TIME,
+    DB_PATH,
     LimitedDict,
     TARGET_GROUP_ID,
-    chat_collection,
-    files_collection,
+    db_rows,
+    db_run,
+    db_value,
     filter_emoji,
     format_size,
     get_online_count,
     has_banned_word,
-    images_collection,
     online_sessions,
-    users_collection,
 )
 from location import get_ip_location
 from qq import bot_say, onebot, text_seg
@@ -28,7 +29,7 @@ ACCOUNT_RE = re.compile(r"^[A-Za-z0-9_]{3,15}$")
 
 
 def load_users():
-    return {user.pop("_id"): user for user in users_collection.find()}
+    return {user.pop("account"): user for user in db_rows("SELECT * FROM users")}
 
 
 users_db = load_users()
@@ -98,11 +99,7 @@ def set_nickname(account, raw):
     name, error = clean_nickname(raw)
     if error:
         return None, error
-    try:
-        users_collection.update_one({"_id": account}, {"$set": {"nickname": name}})
-    except Exception as e:
-        print(f"保存昵称失败: {e}")
-        return None, "服务暂时不可用，请稍后再试。"
+    db_run("UPDATE users SET nickname = ? WHERE account = ?", (name, account))
     users_db[account]["nickname"] = name
     return name, None
 
@@ -178,12 +175,13 @@ def register_account(account, password, reason):
         "time": time.time(),
     }
     try:
-        users_collection.insert_one({"_id": account, **user_data})
-    except DuplicateKeyError:
+        db_run(
+            "INSERT INTO users (account, password, nickname, ip, status, reason, location, time) "
+            "VALUES (:account, :password, :nickname, :ip, :status, :reason, :location, :time)",
+            {"account": account, **user_data},
+        )
+    except sqlite3.IntegrityError:
         return False, "账号已存在，请直接登录。"
-    except Exception as e:
-        print(f"写入云数据库单用户失败: {e}")
-        return False, "服务暂时不可用，请稍后再试。"
     users_db[account] = user_data
 
     bot_say(
@@ -274,17 +272,14 @@ def status_report():
         f"账号: 正式{counts['active']}，待审核{counts['pending']}，封禁{counts['banned']}",
         f"在线: {get_online_count()}人，已运行{uptime // 3600}小时{uptime % 3600 // 60}分",
     ]
-    try:
-        files_size = sum(d["size"] for d in files_collection.find({}, {"size": 1}))
-        lines.append(
-            f"聊天记录{chat_collection.estimated_document_count()}条，"
-            f"图片{images_collection.estimated_document_count()}张，"
-            f"网盘{files_collection.estimated_document_count()}个文件，共{format_size(files_size)}"
-        )
-        stats = files_collection.database.command("dbStats")
-        lines.append(f"数据库占用: {format_size(stats.get('storageSize', 0) + stats.get('indexSize', 0))}/512MB")
-    except Exception as e:
-        print(f"统计数据库用量失败: {e}")
+    lines.append(
+        f"聊天记录{db_value('SELECT COUNT(*) FROM chat_history')}条，"
+        f"图片{db_value('SELECT COUNT(*) FROM images')}张，"
+        f"网盘{db_value('SELECT COUNT(*) FROM files')}个文件，"
+        f"共{format_size(db_value('SELECT COALESCE(SUM(size), 0) FROM files'))}"
+    )
+    db_size = sum(os.path.getsize(p) for p in (DB_PATH, DB_PATH + "-wal") if os.path.exists(p))
+    lines.append(f"数据库文件: {format_size(db_size)}")
     return "\n".join(lines)
 
 
@@ -302,7 +297,7 @@ def send_private(qq, text):
 
 
 def set_status(account, status):
-    users_collection.update_one({"_id": account}, {"$set": {"status": status}})
+    db_run("UPDATE users SET status = ? WHERE account = ?", (status, account))
     users_db[account]["status"] = status
 
 
@@ -322,7 +317,7 @@ def handle_account_command(command, account, sender_qq):
         return f"[审核] 账号 {account} 已是正式账号，如需删除请发「删号 {account}」。"
 
     if command in ("拒绝", "删号"):
-        users_collection.delete_one({"_id": account})
+        db_run("DELETE FROM users WHERE account = ?", (account,))
         users_db.pop(account, None)
         online_sessions.pop(account, None)
         return f"[账号] {account} 已删除，名额已释放。"
@@ -347,7 +342,7 @@ def handle_account_command(command, account, sender_qq):
         if not send_private(sender_qq, f"[WapChat] 账号 {account} 的新密码: {new_password}"):
             return "[账号] 私聊发送失败，密码没有改动。请先加机器人为好友再试。"
         password_hash = hash_password(new_password)
-        users_collection.update_one({"_id": account}, {"$set": {"password": password_hash}})
+        db_run("UPDATE users SET password = ? WHERE account = ?", (password_hash, account))
         user["password"] = password_hash
         login_failures.pop(account, None)
         return f"[账号] {account} 的密码已重置，新密码已私聊发给你。"
@@ -376,26 +371,22 @@ def handle_admin_command(data):
     if not is_group_manager(data):
         return False
 
-    try:
-        if command == "帮助":
-            reply = ADMIN_HELP
-        elif command == "待审核":
-            reply = list_pending()
-        elif command == "用户列表":
-            reply = list_users(arg)
-        elif command == "状态":
-            reply = status_report()
-        elif command == "删文件":
-            result = files_collection.delete_many({"filename": arg})
-            if result.deleted_count:
-                reply = f"[网盘] 已删除{result.deleted_count}个名为 {arg} 的文件。"
-            else:
-                reply = f"[网盘] 找不到名为 {arg} 的文件。"
+    if command == "帮助":
+        reply = ADMIN_HELP
+    elif command == "待审核":
+        reply = list_pending()
+    elif command == "用户列表":
+        reply = list_users(arg)
+    elif command == "状态":
+        reply = status_report()
+    elif command == "删文件":
+        deleted = db_run("DELETE FROM files WHERE filename = ?", (arg,))
+        if deleted:
+            reply = f"[网盘] 已删除{deleted}个名为 {arg} 的文件。"
         else:
-            reply = handle_account_command(command, arg, sender_qq)
-    except Exception as e:
-        print(f"执行群指令「{command}」失败: {e}")
-        reply = "[指令] 操作失败，数据库暂时不可用。"
+            reply = f"[网盘] 找不到名为 {arg} 的文件。"
+    else:
+        reply = handle_account_command(command, arg, sender_qq)
 
     bot_say(reply)
     return True

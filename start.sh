@@ -1,5 +1,5 @@
 #!/bin/bash
-for name in MONGO_URI TARGET_GROUP_ID BOT_QQ; do
+for name in TARGET_GROUP_ID BOT_QQ; do
     if [ -z "${!name}" ]; then
         echo "❌ 缺少环境变量 $name，请在部署平台的环境变量里填写。"
         exit 1

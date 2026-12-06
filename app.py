@@ -33,13 +33,14 @@ from common import (
     TARGET_GROUP_ID,
     TZ_UTC8,
     add_chat_message,
-    chat_collection,
     chat_history,
     cleanup_old_files,
-    files_collection,
+    db_row,
+    db_rows,
+    db_run,
+    db_value,
     format_size,
     get_online_count,
-    images_collection,
     online_sessions,
     paginate,
     save_image,
@@ -174,15 +175,15 @@ def view_history(account):
 
     per_page = MESSAGES_PER_PAGE
     q = request.args.get("q", "").strip()
-    query = search_query(q, "pure_text", "pure_sender")
-    page, total_pages, skip = paginate(chat_collection.count_documents(query), per_page)
+    where, params = search_query(q, "pure_text", "pure_sender")
+    page, total_pages, skip = paginate(db_value(f"SELECT COUNT(*) FROM chat_history {where}", params), per_page)
 
-    docs = list(
-        chat_collection.find(query, {"_id": 0}).sort("id", -1).skip(skip).limit(per_page)
+    messages = db_rows(
+        f"SELECT * FROM chat_history {where} ORDER BY id DESC LIMIT ? OFFSET ?", (*params, per_page, skip)
     )
 
     return render_template(
-        "history.html", messages=docs, page=page, total_pages=total_pages, q=q
+        "history.html", messages=messages, page=page, total_pages=total_pages, q=q
     )
 
 
@@ -336,20 +337,11 @@ def upload_file(account):
         location = get_ip_location(get_real_ip(request))
         file_id = str(uuid.uuid4())
 
-        try:
-            files_collection.insert_one(
-                {
-                    "_id": file_id,
-                    "filename": filename,
-                    "data": file_bytes,
-                    "size": len(file_bytes),
-                    "uploader": username,
-                    "time": time.time(),
-                }
-            )
-            cleanup_old_files()
-        except Exception as e:
-            print(f"存入网盘失败: {e}")
+        db_run(
+            "INSERT INTO files (id, filename, data, size, uploader, time) VALUES (?, ?, ?, ?, ?, ?)",
+            (file_id, filename, file_bytes, len(file_bytes), username, time.time()),
+        )
+        cleanup_old_files()
 
         resp_data = onebot(
             "upload_group_file",
@@ -383,17 +375,18 @@ def view_drive(account):
     per_page = 20
     q = request.args.get("q", "").strip()
 
-    query = search_query(q, "filename", "uploader")
-    page, total_pages, skip = paginate(files_collection.count_documents(query), per_page)
+    where, params = search_query(q, "filename", "uploader")
+    page, total_pages, skip = paginate(db_value(f"SELECT COUNT(*) FROM files {where}", params), per_page)
 
     display_files = []
-    for f in (
-        files_collection.find(query, {"data": 0}).sort("time", -1).skip(skip).limit(per_page)
+    for f in db_rows(
+        f"SELECT id, filename, size, uploader, time FROM files {where} ORDER BY time DESC LIMIT ? OFFSET ?",
+        (*params, per_page, skip),
     ):
         dt = datetime.datetime.fromtimestamp(f["time"], tz=TZ_UTC8)
         display_files.append(
             {
-                "link": file_link(f["_id"], f["filename"]),
+                "link": file_link(f["id"], f["filename"]),
                 "filename": f["filename"],
                 "uploader": f["uploader"],
                 "size": format_size(f["size"]),
@@ -532,20 +525,20 @@ def file_link(file_id, name):
 @login_required
 def view_image(account):
 
-    img_doc = images_collection.find_one({"_id": request.args.get("b64")})
-    if not img_doc:
+    img_data = db_value("SELECT data FROM images WHERE id = ?", (request.args.get("b64"),))
+    if not img_data:
         return "图片已被清理或不存在。", 404
-    return Response(base64.b64decode(img_doc["data"]), mimetype="image/jpeg")
+    return Response(base64.b64decode(img_data), mimetype="image/jpeg")
 
 
 @app.route("/download/<file_id>/<path:filename>")
 @login_required
 def download_web_file(account, file_id, filename):
 
-    file_doc = files_collection.find_one({"_id": file_id})
-    if not file_doc:
+    file_row = db_row("SELECT filename, data FROM files WHERE id = ?", (file_id,))
+    if not file_row:
         return "文件已被清理或不存在。", 404
-    return Response(file_doc["data"], headers=download_headers(file_doc["filename"]))
+    return Response(file_row["data"], headers=download_headers(file_row["filename"]))
 
 
 @app.route("/qqfile/<path:file_name>")
