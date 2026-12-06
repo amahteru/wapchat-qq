@@ -20,7 +20,7 @@
 ## 架构
 
 - **Web 后端**：Python (Flask)
-- **机器人底层**：NapCatQQ (基于 OneBot11 协议，容器内直装)
+- **机器人底层**：官方 Linux QQ + NapCatQQ (基于 OneBot11 协议，构建镜像时从 `vendor/release/` 安装)
 - **数据库**：MongoDB Atlas
 
 ## 结构
@@ -34,7 +34,8 @@
 ├── sending.py                # 网页用户发言：拦截检查并转发到 QQ 群
 ├── webhook.py                # 接收 QQ 群消息与通知并转写成网页消息
 ├── templates/                # 页面模板 (base.html 为公共骨架，_macros.html 为共用片段)
-├── Dockerfile                # 容器构建配置 (自动配置环境与 NapCatQQ 机器人)
+├── Dockerfile                # 容器构建配置 (安装 QQ 与 NapCatQQ 机器人)
+├── vendor/release/           # QQ 安装包、NapCat.Shell.zip 和 install.sh (不进仓库，部署前自备)
 ├── start.sh                  # 容器启动脚本 (生成机器人配置并启动服务)
 ├── requirements.txt          # Python 依赖清单
 ├── face_config.json          # 原生 QQ 小黄脸表情映射库
@@ -53,6 +54,10 @@
 
 1. **MongoDB Atlas**：注册一个免费的云数据库集群，获取你的 `MONGO_URI` (类似 `mongodb+srv://...`)。在 Network Access 里放行 `0.0.0.0/0`。
 2. **QQ 小号**：准备一个用来挂机做机器人的 QQ 小号，并把它拉进要互通的群。
+3. **QQ 与 NapCat**：NapCat 上游已于 2026 年 11 月停止维护，官方安装脚本和发布包均已删除，所以构建镜像前要自备 `vendor/release/` 目录，放入：
+   - `linuxqq_<版本>_<架构>.deb`：官方 Linux QQ 安装包，从 [im.qq.com/linuxqq](https://im.qq.com/linuxqq/index.shtml) 下载，架构与服务器一致 (`amd64` 或 `arm64`)；
+   - `NapCat.Shell.zip`：NapCat 的构建产物，版本需支持所用的 QQ；
+   - `install.sh`：安装 QQ 并注入 NapCat 的脚本。
 
 ### 2. 运行容器
 
@@ -74,7 +79,7 @@
 以自己的服务器为例：
 
 ```bash
-docker build -t wapchat-qq .
+DOCKER_BUILDKIT=1 docker build -t wapchat-qq .
 docker run -d --name wapchat-qq --restart=always --hostname wapchat-qq --mac-address 02:42:ac:11:00:42 -p 7860:7860 -e MONGO_URI="mongodb+srv://..." -e TARGET_GROUP_ID=123456789 -e BOT_QQ=123456789 -v wapchat-qq-login:/root/.config/QQ wapchat-qq
 ```
 

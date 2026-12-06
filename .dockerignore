@@ -1,0 +1,4 @@
+.git
+vendor/.git
+data/*.xdb
+__pycache__

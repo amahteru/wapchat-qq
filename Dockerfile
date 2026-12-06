@@ -1,12 +1,11 @@
+# syntax=docker/dockerfile:1
 FROM python:3.13-slim
 
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl libgcrypt20 && rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL -o napcat.sh https://raw.githubusercontent.com/NapNeko/NapCat-Installer/main/script/install.sh \
-    && bash napcat.sh --docker n --cli n --proxy 0 --confirm \
-    && rm napcat.sh && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,source=vendor/release,target=/tmp/napcat bash /tmp/napcat/install.sh
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

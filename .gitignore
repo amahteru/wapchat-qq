@@ -1,2 +1,3 @@
 data/*.xdb
 __pycache__/
+vendor/
