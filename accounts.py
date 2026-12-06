@@ -24,6 +24,7 @@ from common import (
     has_banned_word,
     online_accounts,
     online_sessions,
+    strip_control,
 )
 from location import get_ip_location
 from qq import bot_say, onebot, text_seg
@@ -55,8 +56,7 @@ login_failures = LimitedDict(1000, 300)
 
 
 def get_real_ip():
-    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-    return forwarded or request.remote_addr
+    return request.headers.get("CF-Connecting-IP") or request.remote_addr
 
 
 def get_user(account):
@@ -163,7 +163,7 @@ def register_account(account, password, reason):
 
 
 def clean_nickname(raw):
-    name = re.sub(r"\[.*?\]", "", filter_emoji(raw.strip()))
+    name = re.sub(r"\[.*?\]", "", strip_control(filter_emoji(raw.strip())))
     name = re.sub(r"[\[\]\s]+", " ", name).strip()[:MAX_NICKNAME_LENGTH].strip()
     if not name:
         return None, "昵称不能为空，也不能全是特殊字符。"

@@ -151,6 +151,13 @@ BANNED_WORDS = read_data_lines("sensitive_words.txt")
 print(f"[启动] 已加载 {len(QQ_FACES)} 个 QQ 表情、{len(KAOMOJI_LIST)} 个颜文字、{len(BANNED_WORDS)} 个敏感词")
 
 
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
+
+
+def strip_control(text):
+    return CONTROL_CHARS_RE.sub("", text)
+
+
 def filter_emoji(text):
     text = emoji.demojize(text, delimiters=("[", "]"), language="zh")
     return re.sub(r"[\U00010000-\U0010ffff☀-➿]", "", text)
@@ -196,9 +203,9 @@ def add_chat_message(title, text, pure_sender, pure_text, qq_msg_id=None):
         msg = {
             "id": current_msg_id,
             "sender_title": f"{title} {datetime.now(TZ_UTC8).strftime('%H:%M:%S')}",
-            "text": text,
-            "pure_sender": pure_sender,
-            "pure_text": pure_text,
+            "text": strip_control(text),
+            "pure_sender": strip_control(pure_sender),
+            "pure_text": strip_control(pure_text),
             "qq_msg_id": qq_msg_id,
         }
         chat_history.append(msg)

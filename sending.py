@@ -9,6 +9,7 @@ from qq import get_qq_by_name, send_group, text_seg
 
 COOLDOWN_SECONDS = 5
 GLOBAL_COOLDOWN = 2
+REPLY_RE = re.compile(r"\[回复:(\d+)\]\s*")
 MENTION_RE = r"\[@([^\]]+)\]|(?<![\w.-])@([\w一-龥·_-]+)"
 
 global_last_send_time = 0
@@ -65,6 +66,10 @@ def send_web_message(account, raw_text):
     msg_text = filter_emoji(raw_text.strip())
     if not msg_text:
         return None
+    reply_match = REPLY_RE.match(msg_text)
+    clean_text = msg_text[reply_match.end() :] if reply_match else msg_text
+    if not clean_text:
+        return "回复内容不能为空。"
 
     username = nickname(account)
     client_ip = get_real_ip()
@@ -81,11 +86,7 @@ def send_web_message(account, raw_text):
     reply_prefix_qq = ""
     reply_prefix_web = ""
     reply_segments = []
-    clean_text = msg_text
-
-    reply_match = re.search(r"^\[回复:(\d+)\]\s*", msg_text)
     if reply_match:
-        clean_text = msg_text[reply_match.end() :]
         target = next((m for m in chat_history if m["id"] == int(reply_match.group(1))), None)
         if target:
             t_sender = target["pure_sender"]

@@ -25,6 +25,7 @@ from flask import (
     url_for,
 )
 from flask_compress import Compress
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from accounts import get_active_account, get_real_ip, get_user, nickname, process_login_form, set_nickname
 from common import (
@@ -84,6 +85,11 @@ app.config.update(
 )
 Compress(app)
 app.add_url_rule("/webhook", view_func=receive_qq_msg, methods=["POST"])
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def too_large(error):
+    return back_to_upload(f"文件不能超过{MAX_UPLOAD_MB}MB。")
 
 
 @app.after_request
@@ -216,8 +222,8 @@ def toggle_theme():
     new_theme = "dark" if request.cookies.get("theme", "light") == "light" else "light"
     referrer = urllib.parse.urlsplit(request.referrer or "")
     next_url = url_for("index")
-    if referrer.netloc == request.host and referrer.path.startswith("/"):
-        next_url = referrer.path + (f"?{referrer.query}" if referrer.query else "")
+    if referrer.netloc == request.host:
+        next_url = "/" + referrer.path.lstrip("/\\") + (f"?{referrer.query}" if referrer.query else "")
 
     resp = make_response(redirect(next_url))
     resp.set_cookie("theme", new_theme, max_age=31536000)
