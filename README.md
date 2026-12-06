@@ -38,6 +38,7 @@
 ├── vendor/release/           # QQ 安装包、NapCat.Shell.zip 和 install.sh (不进仓库，部署前自备)
 ├── start.sh                  # 容器启动脚本 (生成机器人配置并启动服务)
 ├── requirements.txt          # Python 依赖清单
+├── favicon.ico               # 网站图标 (16×16 和 32×32，256 色)
 ├── face_config.json          # 原生 QQ 小黄脸表情映射库
 ├── country_zh.json           # 国家代码到中文国名的对照表 (来自 Unicode CLDR)
 ├── all_output_result_kmj.txt # 颜文字符号库

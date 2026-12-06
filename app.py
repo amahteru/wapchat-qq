@@ -20,6 +20,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_from_directory,
     session,
     stream_with_context,
     url_for,
@@ -432,6 +433,11 @@ def download_qq_file(account, file_name):
     except Exception as e:
         print(f"[下载] 中转QQ文件失败: {e}")
         return error_page("下载失败，链接可能已失效。", 502)
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(app.root_path, "favicon.ico", mimetype="image/x-icon", max_age=30 * 86400)
 
 
 @app.route("/wml", methods=["GET", "POST"])

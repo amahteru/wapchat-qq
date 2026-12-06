@@ -13,7 +13,7 @@ RUN mkdir -p data && for f in ip2region_v4.xdb ip2region_v6.xdb; do \
             "https://raw.githubusercontent.com/lionsoul2014/ip2region/master/data/$f" "data/$f" || exit 1; \
     done
 
-COPY *.py face_config.json country_zh.json all_output_result_kmj.txt sensitive_words.txt start.sh ./
+COPY *.py favicon.ico face_config.json country_zh.json all_output_result_kmj.txt sensitive_words.txt start.sh ./
 COPY templates ./templates
 
 EXPOSE 7860
