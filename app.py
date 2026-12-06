@@ -59,6 +59,7 @@ from sending import add_web_message, qq_header, send_web_message, web_author
 from webhook import receive_qq_msg
 
 MESSAGES_PER_PAGE = 10
+WML_MESSAGES_PER_PAGE = 5
 FILES_PER_PAGE = 20
 EMOJIS_PER_PAGE = 30
 OLD_PHONE_TYPES = {
@@ -135,6 +136,12 @@ def send_and_redirect(account, message):
     return redirect(url_for("index"))
 
 
+def rename_with_notice(account):
+    new_name, error = set_nickname(account, request.form.get("new_name", ""))
+    flash(error or f"昵称已改为 {new_name}。")
+    return error
+
+
 def back_to_upload(message):
     flash(message)
     return redirect(url_for("upload_page"))
@@ -142,6 +149,10 @@ def back_to_upload(message):
 
 def error_page(message, status):
     return render_template("error.html", message=message), status
+
+
+def wml_escape(text):
+    return text.replace("$", "$$")
 
 
 def wml_response(content):
@@ -284,12 +295,7 @@ def view_emojis(account):
 @login_required
 def rename_page(account):
     if request.method == "POST":
-        new_name, error = set_nickname(account, request.form.get("new_name", ""))
-        if error:
-            flash(error)
-            return redirect(url_for("rename_page"))
-        flash(f"昵称已改为 {new_name}。")
-        return redirect(url_for("index"))
+        return redirect(url_for("rename_page" if rename_with_notice(account) else "index"))
 
     return render_template("rename.html", saved_username=nickname(account), notice=take_notice())
 
@@ -454,16 +460,16 @@ def wml_index(account):
 
     mark_online(account)
     history = [
-        {**m, "wml_text": re.sub(r"</?span[^>]*>", "", m["text"]).replace("$", "$$")}
-        for m in reversed(chat_history[-MESSAGES_PER_PAGE:])
+        {**m, "wml_text": wml_escape(re.sub(r"</?span[^>]*>", "", m["text"]))}
+        for m in reversed(chat_history[-WML_MESSAGES_PER_PAGE:])
     ]
     return wml_response(
         render_template(
             "wml_chat.xml",
             history=history,
-            saved_username=nickname(account).replace("$", "$$"),
+            saved_username=wml_escape(nickname(account)),
             online_count=len(online_accounts()),
-            notice=notice,
+            notice=wml_escape(notice) if notice else None,
         )
     )
 
@@ -483,7 +489,5 @@ def wml_logout():
 @app.route("/wml/rename", methods=["POST"])
 @login_required("wml_login_page")
 def wml_rename(account):
-    _, error = set_nickname(account, request.form.get("new_name", ""))
-    if error:
-        flash(error)
+    rename_with_notice(account)
     return redirect(url_for("wml_index"))
