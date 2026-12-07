@@ -88,7 +88,6 @@ def strip_brackets(text):
 
 
 def market_face_name(seg):
-    # 商城表情以图片段发来并带 emoji_id；返回去掉方括号的表情名，普通图片返回 None
     return strip_brackets(seg.get("summary")) if seg.get("emoji_id") else None
 
 
@@ -139,12 +138,10 @@ def segment_text(seg_type, seg):
 
 
 def quote_segment_text(seg_type, seg):
-    # 引用里不下载图片，只给文字提示
     return image_label(seg) if seg_type == "image" else segment_text(seg_type, seg)
 
 
 def quoted_message(msg_id):
-    # 先查本地聊天记录 (网页发出的和网站收到的都在里面)，没有再问 QQ
     try:
         local = db_row("SELECT pure_sender, pure_text FROM chat_history WHERE qq_msg_id = ?", (int(msg_id),))
     except ValueError:
@@ -180,7 +177,6 @@ def handle_group_message(data):
     sender = data["sender"]
     sender_name = clean_qq_name(sender.get("card") or sender.get("nickname")) or "某人"
     name_to_qq_cache[sender_name] = str(sender["user_id"])
-    # 每条消息都带着发言人当前的群名片，顺手更新，改名片后不用等重启
     qq_name_cache[str(sender["user_id"])] = sender_name
 
     raw_msg = ""
@@ -190,7 +186,6 @@ def handle_group_message(data):
         seg_type, seg = segment["type"], segment["data"]
         if seg_type == "reply":
             reply_html = reply_quote(seg.get("id"))
-        # 有的客户端发商城表情时会再跟一段同名文字，跳过免得重复
         elif not (seg_type == "text" and face_name and strip_brackets(seg["text"]) == face_name):
             raw_msg += segment_text(seg_type, seg)
         face_name = market_face_name(seg) if seg_type == "image" else None

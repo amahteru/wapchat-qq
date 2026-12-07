@@ -46,7 +46,6 @@ def get_qq_name(qq):
     try:
         member = onebot("get_group_member_info", {"group_id": TARGET_GROUP_ID, "user_id": int(qq)}, timeout=1.5)
     except Exception as e:
-        # 刚退群或被踢的人已不在成员列表里，退一步用 QQ 昵称 (不缓存，以免他再进群后还是旧名字)
         print(f"[机器人] 获取群成员名字失败，改查 QQ 昵称: {e}")
         try:
             return clean_qq_name(onebot("get_stranger_info", {"user_id": int(qq)}, timeout=1.5).get("nickname")) or qq
