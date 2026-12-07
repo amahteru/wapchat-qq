@@ -56,7 +56,7 @@ def receive_qq_msg():
         return jsonify({"status": "failed", "msg": "Unauthorized"}), 403
 
     data = request.get_json(silent=True) or {}
-    if data.get("group_id") == TARGET_GROUP_ID:
+    if data.get("group_id") == TARGET_GROUP_ID or data.get("notice_type") == "bot_offline":
         if data.get("message_type") == "group":
             handle_group_message(data)
         elif data.get("post_type") == "notice":
@@ -226,9 +226,15 @@ def notice_text(data):
     def name(key):
         return get_qq_name(data.get(key, ""))
 
+    if kind[0] == "bot_offline":
+        return "QQ 机器人已掉线"
     if kind == ("notify", "poke"):
         return f"{name('user_id')} 戳了戳 {name('target_id')}"
+    if kind == ("notify", "group_name"):
+        return f"{name('user_id')} 把群名改成了 {filter_emoji(str(data.get('name_new') or '')).strip()}"
     if kind[0] == "group_increase":
+        if kind[1] == "invite" and str(data.get("operator_id", "0")) != "0":
+            return f"{name('operator_id')} 邀请 {name('user_id')} 加入了群聊"
         return f"{name('user_id')} 加入了群聊"
     if kind == ("group_decrease", "leave"):
         return f"{name('user_id')} 退出了群聊"
