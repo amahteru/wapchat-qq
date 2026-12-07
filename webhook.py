@@ -32,16 +32,13 @@ WEBHOOK_SECRET_TOKEN = os.environ["WEBHOOK_TOKEN"]
 RECALLED_TEXT = "[消息已撤回]"
 RECALLED_HTML = f'<span class="muted"><i>{RECALLED_TEXT}</i></span>'
 SIMPLE_SEGMENTS = {
-    "bface": "[动画表情]",
-    "mface": "[动画表情]",
-    "marketface": "[动画表情]",
     "record": "[语音]",
     "video": "[视频]",
-    "xml": "[图文卡片]",
     "forward": "[聊天记录]",
-    "node": "[聊天记录]",
-    "contact": "[名片]",
+    "poke": "[戳了戳]",
+    "flashtransfer": "[闪传文件]",
 }
+RPS_NAMES = {"1": "布", "2": "剪刀", "3": "石头"}
 
 
 def format_duration(seconds):
@@ -66,9 +63,9 @@ def receive_qq_msg():
     return jsonify({"status": "ok"})
 
 
-def image_text(url):
+def image_text(url, label="[图片]"):
     if not url:
-        return "[图片]"
+        return label
     img_id = hashlib.md5(url.encode("utf-8")).hexdigest()[:16]
     if db_value("SELECT 1 FROM images WHERE id = ?", (img_id,)) is None:
         try:
@@ -77,13 +74,25 @@ def image_text(url):
             save_image(img_id, to_jpeg(resp.content, 240, 100000, 70))
         except Exception as e:
             print(f"[收消息] 保存群图片失败: {e}")
-            return "[图片]"
-    return f"[图片] {{IMG:{img_id}}}"
+            return label
+    return f"{label} {{IMG:{img_id}}}"
+
+
+def strip_brackets(text):
+    return str(text or "").replace("[", "").replace("]", "").strip()
+
+
+def market_face_text(seg):
+    name = strip_brackets(seg.get("summary"))
+    return image_text(seg.get("url"), f"[动画表情: {name}]" if name else "[动画表情]")
+
+
+def result_text(label, result, names):
+    name = names.get(str(result))
+    return f"[{label}: {name}]" if name else f"[{label}]"
 
 
 def face_text(seg):
-    if seg.get("text"):
-        return "[" + seg["text"].replace("[", "").replace("]", "") + "]"
     face_id = str(seg.get("id", ""))
     if not face_id.isdigit():
         return "[表情]"
@@ -102,24 +111,26 @@ def segment_text(seg_type, seg):
     if seg_type == "text":
         return seg["text"]
     if seg_type == "image":
-        return image_text(seg.get("url"))
+        return market_face_text(seg) if seg.get("emoji_id") else image_text(seg.get("url"))
     if seg_type == "face":
         return face_text(seg)
     if seg_type == "json":
         return card_text(seg.get("data"))
-    if seg_type == "share":
-        return f"[链接: {seg.get('title', '链接')}]"
-    if seg_type == "music":
-        return f"[音乐: {seg.get('title', '一首歌')}]"
-    if seg_type == "location":
-        return f"[位置: {seg.get('title', '某个位置')}]"
-    if seg_type == "poke":
-        target_qq = str(seg.get("qq", ""))
-        return f"[戳了戳 {get_qq_name(target_qq)}]" if target_qq and target_qq != "all" else "[戳了戳]"
+    if seg_type == "dice":
+        return result_text("骰子", seg.get("result"), {str(n): str(n) for n in range(1, 7)})
+    if seg_type == "rps":
+        return result_text("猜拳", seg.get("result"), RPS_NAMES)
+    if seg_type == "markdown":
+        content = str(seg.get("content") or "").strip()
+        return content or "[Markdown 消息]"
+    if seg_type == "onlinefile":
+        label = "在线文件夹" if seg.get("isDir") else "在线文件"
+        name = strip_brackets(seg.get("fileName"))
+        return f"[{label}: {name}]" if name else f"[{label}]"
     if seg_type == "at":
         if str(seg.get("qq")) == "all":
             return "[@全体成员] "
-        return f"[@{seg.get('name') or get_qq_name(seg.get('qq'))}] "
+        return f"[@{get_qq_name(seg.get('qq'))}] "
     return SIMPLE_SEGMENTS.get(seg_type, "")
 
 
@@ -155,11 +166,15 @@ def handle_group_message(data):
 
     raw_msg = ""
     reply_html = ""
+    face_name = None
     for segment in data["message"]:
-        if segment["type"] == "reply":
-            reply_html = reply_quote(segment["data"].get("id"))
-        else:
-            raw_msg += segment_text(segment["type"], segment["data"])
+        seg_type, seg = segment["type"], segment["data"]
+        if seg_type == "reply":
+            reply_html = reply_quote(seg.get("id"))
+        elif not (seg_type == "text" and face_name and seg["text"].strip() == face_name):
+            raw_msg += segment_text(seg_type, seg)
+        # 有的客户端发商城表情时会再跟一段同名文字，跳过免得重复
+        face_name = str(seg.get("summary") or "").strip() if seg_type == "image" and seg.get("emoji_id") else None
 
     raw_msg = filter_emoji(raw_msg)
     if not raw_msg.strip():
@@ -205,10 +220,19 @@ def notice_text(data):
         return f"{name('user_id')} 退出了群聊"
     if kind in (("group_decrease", "kick"), ("group_decrease", "kick_me")):
         return f"{name('user_id')} 被 {name('operator_id')} 移出了群聊"
+    whole_group = str(data.get("user_id")) == "0"
     if kind == ("group_ban", "ban"):
+        if whole_group:
+            return f"{name('operator_id')} 开启了全员禁言"
         return f"{name('user_id')} 被禁言{format_duration(data.get('duration', 0))}"
     if kind == ("group_ban", "lift_ban"):
+        if whole_group:
+            return f"{name('operator_id')} 关闭了全员禁言"
         return f"{name('user_id')} 被解除禁言"
+    if kind == ("essence", "add"):
+        if str(data.get("operator_id", "0")) == "0":
+            return f"{name('sender_id')} 的消息被设为精华"
+        return f"{name('operator_id')} 把 {name('sender_id')} 的消息设为精华"
     if kind == ("group_admin", "set"):
         return f"{name('user_id')} 成为群管理员"
     if kind == ("group_admin", "unset"):
