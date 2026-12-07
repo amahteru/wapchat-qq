@@ -37,6 +37,10 @@ def clean_qq_name(name):
     return re.sub(r"\[.*?\]", "", filter_emoji(name or "")).strip()
 
 
+def display_name(info, qq):
+    return clean_qq_name(info.get("card")) or clean_qq_name(info.get("nickname")) or str(qq)
+
+
 def get_qq_name(qq):
     qq = str(qq)
     if qq in qq_name_cache:
@@ -48,11 +52,11 @@ def get_qq_name(qq):
     except Exception as e:
         print(f"[机器人] 获取群成员名字失败，改查 QQ 昵称: {e}")
         try:
-            return clean_qq_name(onebot("get_stranger_info", {"user_id": int(qq)}, timeout=1.5).get("nickname")) or qq
+            return display_name(onebot("get_stranger_info", {"user_id": int(qq)}, timeout=1.5), qq)
         except Exception as e2:
             print(f"[机器人] 获取 QQ 昵称失败: {e2}")
             return qq
-    name = clean_qq_name(member.get("card") or member.get("nickname")) or qq
+    name = display_name(member, qq)
     qq_name_cache[qq] = name
     return name
 

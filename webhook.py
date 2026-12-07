@@ -26,7 +26,7 @@ from common import (
     sign_url,
     to_jpeg,
 )
-from qq import clean_qq_name, get_qq_name, name_to_qq_cache, onebot, qq_name_cache
+from qq import display_name, get_qq_name, name_to_qq_cache, onebot, qq_name_cache
 from sending import highlight_mentions
 
 WEBHOOK_SECRET_TOKEN = os.environ["WEBHOOK_TOKEN"]
@@ -175,7 +175,7 @@ def handle_group_message(data):
         return
 
     sender = data["sender"]
-    sender_name = clean_qq_name(sender.get("card") or sender.get("nickname")) or "某人"
+    sender_name = display_name(sender, sender["user_id"])
     name_to_qq_cache[sender_name] = str(sender["user_id"])
     qq_name_cache[str(sender["user_id"])] = sender_name
 
