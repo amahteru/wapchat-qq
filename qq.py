@@ -41,11 +41,18 @@ def get_qq_name(qq):
     qq = str(qq)
     if qq in qq_name_cache:
         return qq_name_cache[qq]
+    if not qq.isdigit() or qq == "0":
+        return qq
     try:
         member = onebot("get_group_member_info", {"group_id": TARGET_GROUP_ID, "user_id": int(qq)}, timeout=1.5)
     except Exception as e:
-        print(f"[机器人] 获取群成员名字失败: {e}")
-        return qq
+        # 刚退群或被踢的人已不在成员列表里，退一步用 QQ 昵称 (不缓存，以免他再进群后还是旧名字)
+        print(f"[机器人] 获取群成员名字失败，改查 QQ 昵称: {e}")
+        try:
+            return clean_qq_name(onebot("get_stranger_info", {"user_id": int(qq)}, timeout=1.5).get("nickname")) or qq
+        except Exception as e2:
+            print(f"[机器人] 获取 QQ 昵称失败: {e2}")
+            return qq
     name = clean_qq_name(member.get("card") or member.get("nickname")) or qq
     qq_name_cache[qq] = name
     return name

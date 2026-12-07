@@ -16,6 +16,7 @@ from common import (
     TARGET_GROUP_ID,
     add_chat_message,
     chat_history,
+    db_row,
     db_run,
     db_value,
     file_tag,
@@ -25,7 +26,7 @@ from common import (
     sign_url,
     to_jpeg,
 )
-from qq import clean_qq_name, get_qq_name, name_to_qq_cache, onebot
+from qq import clean_qq_name, get_qq_name, name_to_qq_cache, onebot, qq_name_cache
 from sending import highlight_mentions
 
 WEBHOOK_SECRET_TOKEN = os.environ["WEBHOOK_TOKEN"]
@@ -42,9 +43,8 @@ RPS_NAMES = {"1": "布", "2": "剪刀", "3": "石头"}
 
 
 def format_duration(seconds):
-    days, rest = divmod(seconds, 86400)
-    hours, rest = divmod(rest, 3600)
-    minutes = -(-rest // 60)
+    days, rest = divmod(-(-seconds // 60), 1440)
+    hours, minutes = divmod(rest, 60)
     parts = [f"{days}天" if days else "", f"{hours}小时" if hours else "", f"{minutes}分钟" if minutes else ""]
     return "".join(parts)
 
@@ -104,7 +104,10 @@ def card_text(raw):
         prompt = str(json.loads(raw or "{}").get("prompt", ""))
     except (ValueError, AttributeError):
         prompt = ""
-    return "[" + (prompt.replace("[", "").replace("]", "") or "应用卡片") + "]"
+    match = re.match(r"\s*\[([^\]]*)\]\s*(.*)", prompt, flags=re.DOTALL)
+    label, title = (match.group(1), match.group(2)) if match else ("", prompt)
+    label, title = strip_brackets(label) or "卡片", strip_brackets(title)
+    return f"[{label}: {title}]" if title else f"[{label}]"
 
 
 def segment_text(seg_type, seg):
@@ -134,19 +137,37 @@ def segment_text(seg_type, seg):
     return SIMPLE_SEGMENTS.get(seg_type, "")
 
 
+def quote_segment_text(seg_type, seg):
+    # 引用里不下载图片，只给文字提示
+    if seg_type == "image":
+        name = strip_brackets(seg.get("summary")) if seg.get("emoji_id") else ""
+        return f"[动画表情: {name}]" if name else ("[动画表情]" if seg.get("emoji_id") else "[图片]")
+    if seg_type == "reply":
+        return ""
+    return segment_text(seg_type, seg)
+
+
+def quoted_message(msg_id):
+    # 先查本地聊天记录 (网页发出的和网站收到的都在里面)，没有再问 QQ
+    try:
+        local = db_row("SELECT pure_sender, pure_text FROM chat_history WHERE qq_msg_id = ?", (int(msg_id),))
+    except ValueError:
+        local = None
+    if local and local["pure_text"]:
+        return local["pure_sender"] or "某人", re.sub(r"\s*\{IMG:[0-9a-f]+\}", "", local["pure_text"])
+    orig = onebot("get_msg", {"message_id": msg_id}, timeout=1.5)
+    sender_qq = orig.get("sender", {}).get("user_id")
+    text = "".join(quote_segment_text(seg["type"], seg["data"]) for seg in orig.get("message", []))
+    return (get_qq_name(sender_qq) if sender_qq else "某人"), filter_emoji(text)
+
+
 def reply_quote(msg_id):
     reply_sender = "某人"
     reply_text = ""
     if msg_id:
         try:
-            orig = onebot("get_msg", {"message_id": msg_id}, timeout=1.5)
-            if orig.get("sender", {}).get("user_id"):
-                reply_sender = get_qq_name(orig["sender"]["user_id"])
-            parts = {"text": None, "image": "[图片]", "face": "[表情]"}
-            for seg in orig.get("message", []):
-                if seg["type"] in parts:
-                    reply_text += parts[seg["type"]] or seg["data"].get("text", "")
-            reply_text = reply_text.replace("\n", " ").replace("\r", "")
+            reply_sender, reply_text = quoted_message(msg_id)
+            reply_text = reply_text.replace("\n", " ").replace("\r", "").strip()
             if len(reply_text) > 18:
                 reply_text = reply_text[:18] + "..."
         except Exception as e:
@@ -163,6 +184,8 @@ def handle_group_message(data):
     sender = data["sender"]
     sender_name = clean_qq_name(sender.get("card") or sender.get("nickname")) or "某人"
     name_to_qq_cache[sender_name] = str(sender["user_id"])
+    # 每条消息都带着发言人当前的群名片，顺手更新，改名片后不用等重启
+    qq_name_cache[str(sender["user_id"])] = sender_name
 
     raw_msg = ""
     reply_html = ""
